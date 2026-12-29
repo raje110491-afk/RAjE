@@ -23,6 +23,15 @@
   .skeleton { @apply animate-pulse rounded bg-slate-200 dark:bg-navy-800; }
 }
 .docx-host { overflow-x: auto; }
+/* case workspace preview: a passage under the pointer / picked for "येथे बदल हवा" */
+.docx-pick p { cursor: pointer; }
+.docx-pick .docx-picked { background-color: #fde68a !important; color: #111827 !important; }
+/* phones: the text at reading size on the screen's width instead of a shrunken page */
+.docx-read .docx-wrapper > section.docx { width: auto !important; min-height: 0 !important; padding: 8px !important; }
+.docx-read section.docx table { width: 100% !important; table-layout: auto; }
+.docx-read section.docx td { width: auto !important; min-width: 0 !important; overflow-wrap: anywhere; }
+.docx-read section.docx td p { margin-bottom: 4px !important; }
+.docx-read section.docx span, .docx-read section.docx p { font-size: 14px; }
 .docx-host .docx-wrapper { background: transparent !important; padding: 8px 0 !important; }
 .docx-host .docx-wrapper > section.docx { box-shadow: 0 1px 4px rgb(0 0 0 / .15); margin-bottom: 16px !important; }
 /* owner 13.11.2026 ("Word file cha sudha background dark krta aala pahije"): in dark mode the Word PREVIEW pages are dark

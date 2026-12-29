@@ -96,6 +96,8 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      document and page it came from); the `body_type` found this way decides the code of step 3. The documents do not
      settle it -> "____" in the outputs + warning "पडताळणी अपूर्ण —
      प्रकरण: <field> नमूद नाही".
+   - Codes of the format = run `audit_codes` {lekhaparikshak, audit_karyalay, hmm_no, hmm_date (dd/mm/yyyy)} -> spec
+     `lekhaparikshak`, `audit_karyalay`, `hmm` of every objection; "" or no field -> "____" + one warning.
    - `outputs` ⊆ ["docx", "xlsx", "pdf"] (default ["docx"]; [] = answer only, in the summary); an unknown key -> dropped
      + warning.
    - Inputs = `E.newest(files, ("extra_doc", "template", "office_output"))` (newest version of each name), each
@@ -106,7 +108,8 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      the instruction of this run says so in words.
    - Correction run: the instruction's first task line "बदल करायच्या फाइल्स: <name>, …" (सुधारणा-चॅट) -> only those
      `office_output` files change, everything else of them stays identical, the others are not re-delivered
-     (office.md §7). Without that line, a run on a case that already has `office_output` files = a continuation: start
+     (office.md §7). A line "आक्षेप क्र. <n>, मजकूर “…”:" (picked on the page's preview; a long passage ends "…") names the
+     passage the words after it are about: change that passage, nothing else. Without the "बदल करायच्या फाइल्स" line, a run on a case that already has `office_output` files = a continuation: start
      from the newest objections file and keep its objection numbers.
 2. **Read every page** (step "फाइल्स वाचत आहे"). PDF / image -> `python3 tools/prep_pages.py <file>
    /tmp/r<run id>/work/<n>` and read EVERY page image yourself (stamps, signatures, handwritten MB entries, dates,

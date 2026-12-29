@@ -89,7 +89,7 @@ def run(p, label, width, height):
     check(f'{label}: one audit case', len(cases) == 1 and c.get('work_type') == 'office' and c.get('desk') == 'gp'
           and c.get('category') == 'ग्रामविकास' and c.get('office') == 'शिरजगाव', json.dumps(c, ensure_ascii=False)[:400])
     check(f'{label}: cases.audit', c.get('audit') == {'body_type': 'gp', 'vibhag': 'ग्रामविकास', 'body_name': 'शिरजगाव',
-          'taluka': 'चांदूर बाजार', 'district': 'अमरावती', 'fy': '2024-25', 'topics': ['निविदा व खरेदी', 'विकास कामे (बांधकाम)'], 'upvibhag': []})
+          'taluka': 'चांदूर बाजार', 'district': 'अमरावती', 'fy': '2024-25', 'topics': ['निविदा व खरेदी', 'विकास कामे (बांधकाम)'], 'upvibhag': [], 'hmm_no': '', 'hmm_date': ''})
     check(f'{label}: 2 uploaded files (extra_doc)', len(files) == 2 and all(f['kind'] == 'extra_doc' for f in files),
           ', '.join(f"{f['original_name']}:{f['storage_path']}" for f in files))
     r = runs[0] if runs else {}
@@ -106,7 +106,7 @@ def run(p, label, width, height):
     page.get_by_text('लेखापरीक्षा_आक्षेप_शिरजगाव_2024-25.docx').first.wait_for(timeout=15000)
     page.wait_for_timeout(500)
     body = page.inner_text('body')
-    check(f'{label}: result shown (Word label, stage alias)', 'लेखापरीक्षा आक्षेप (Word)' in body and 'आक्षेप मसुदा तयार' in body)
+    check(f'{label}: result shown (Word label, stage alias)', 'लेखापरीक्षा_आक्षेप_शिरजगाव_2024-25.docx' in body and 'आक्षेप मसुदा तयार' in body)
     check(f'{label}: result page, no horizontal scroll', no_hscroll(page))
     page.screenshot(path=os.path.join(OUT, f'{label}-4-done.png'), full_page=True)
     page.get_by_role('link', name='← लेखापरीक्षण प्रकरणे').click()  # in-app (a reload would reset the mocked store)

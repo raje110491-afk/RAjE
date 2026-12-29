@@ -41,6 +41,17 @@ export function sanitizeDocx(root: HTMLElement) {
   });
 }
 
+/** The DOCX as cleaned nodes, not attached to the page (nothing from the file reaches the page unchecked). */
+export async function renderDocx(fileId: number): Promise<HTMLElement> {
+  const [{ data }, m] = await Promise.all([fileBytes(fileId), docxLib()]);
+  const tmp = document.createElement('div');
+  await m.renderAsync(data, tmp, undefined, { className: 'docx', inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, experimental: false, useBase64URL: true });
+  sanitizeDocx(tmp);
+  return tmp;
+}
+/** Marathi text for a preview that failed. */
+export const docxError = errText;
+
 /** Read-only DOCX preview (docx-preview). The stored file itself is never changed. */
 export default function DocxView({ fileId }: { fileId: number }) {
   const host = useRef<HTMLDivElement>(null);
@@ -53,12 +64,7 @@ export default function DocxView({ fileId }: { fileId: number }) {
     setState('load');
     (async () => {
       try {
-        const [{ data }, m] = await Promise.all([fileBytes(fileId), docxLib()]);
-        if (!alive || !host.current) return;
-        // render off-document, clean, then attach (nothing from the file reaches the page unchecked)
-        const tmp = document.createElement('div');
-        await m.renderAsync(data, tmp, undefined, { className: 'docx', inWrapper: true, breakPages: true, ignoreLastRenderedPageBreak: true, experimental: false, useBase64URL: true });
-        sanitizeDocx(tmp);
+        const tmp = await renderDocx(fileId);
         if (!alive || !host.current) return;
         host.current.replaceChildren(...Array.from(tmp.childNodes));
         setState('ok');

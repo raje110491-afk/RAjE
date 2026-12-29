@@ -111,6 +111,8 @@ export const auditStage = (s: string | null | undefined) => (s && AUDIT_STAGE_AL
 export interface AuditInfo {
   /** Every field may be '' (owner 29.12.2026: nothing compulsory). */
   body_type: AuditBodyType | ''; vibhag: string; body_name: string; taluka: string; district: string; fy: string; topics: string[]; upvibhag?: string[];
+  /** अर्ध समास क्र. / दिनांक (dd/mm/yyyy) printed in the objection format */
+  hmm_no?: string; hmm_date?: string;
 }
 export const AUDIT_FY_RE = /^\d{4}-\d{2}$/;
 /** Progress texts the worker writes for an office run (runs.step), in order. */
@@ -263,7 +265,7 @@ export const isHiddenFile = (f: { kind: string }) => (HIDDEN_FILE_KINDS as reado
 export const isEditRun = (r: { kind?: string | null } | null | undefined) => r?.kind === 'edit';
 
 export const ACTION_LABEL: Record<string, string> = {
-  case_created: 'प्रकरण नोंदवले', case_updated: 'तपशील बदलला', file_uploaded: 'फाइल अपलोड', file_deleted: 'फाइल काढली', run_started: 'प्रक्रिया सुरू', run_queued: 'प्रक्रिया प्रतीक्षेत',
+  case_created: 'प्रकरण नोंदवले', case_updated: 'तपशील बदलला', file_uploaded: 'फाइल अपलोड', file_deleted: 'फाइल काढली', case_deleted: 'प्रकरण काढले', run_started: 'प्रक्रिया सुरू', run_queued: 'प्रक्रिया प्रतीक्षेत',
   stage_changed: 'टप्पा बदलला', letter_saved: 'पत्र नोंदवले', letter_updated: 'पत्राची नोंद बदलली', letter_reply_received: 'पत्राचे उत्तर प्राप्त',
   run_done: 'प्रक्रिया पूर्ण', run_failed: 'प्रक्रिया अयशस्वी', run_warning: 'प्रक्रिया-सूचना',
   edit_requested: 'सुधारणा मागवली', edit_done: 'सुधारणा तयार', edit_failed: 'सुधारणा अयशस्वी',

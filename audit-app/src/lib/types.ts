@@ -1,6 +1,6 @@
 export type Role = 'owner' | 'staff' | 'senior';
 /** Per-user profile (Worker GET/PATCH /api/me; '' when empty). Absent on a Worker without the profile migration. */
-export interface Profile { display_name: string; designation: string; office: string; mine: string }
+export interface Profile { display_name: string; designation: string; office: string; mine: string; auditor_code: string; office_code: string }
 export interface Me { id: string; email: string; role: Role | null; profile?: Profile }
 
 export interface Case {
@@ -16,6 +16,8 @@ export interface Case {
   nasti_no?: string | null;
   // लेखापरीक्षण कक्ष (audit-app/AUDIT_CONTRACT.md): the audit case's own fields; null / absent on other cases
   audit?: import('./constants').AuditInfo | null;
+  /** set = the case was deleted; only this marker is left (api.ts deleteCase) */
+  deleted_at?: string | null;
 }
 export interface CaseFile {
   id: number; case_id: number; kind: string; storage_path: string; original_name: string;
@@ -41,6 +43,8 @@ export interface Run {
   dispatch_error?: string | null;
   dispatch_unsure?: boolean | null;
   dispatch_tries?: number | null;
+  /** indexes of `warnings` the auditor ticked as checked */
+  warnings_checked?: number[] | null;
   // migration 20261104000013_draft_edits.sql (docs/DRAFT_EDIT_DESIGN.md): 'edit' = a सुधारणा-चॅट run; absent / null = 'full'
   kind?: 'full' | 'edit' | null;
   edit_target?: string | null;

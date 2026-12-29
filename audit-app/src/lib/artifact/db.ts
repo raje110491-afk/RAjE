@@ -65,7 +65,7 @@ function defaults(table: string): Row {
     case 'activity':
       return { case_id: null, actor: null, detail: {}, at: t };
     case 'members':
-      return { role: 'staff', created_at: t, display_name: null, designation: null, office: null, mine: null };
+      return { role: 'staff', created_at: t, display_name: null, designation: null, office: null, mine: null, auditor_code: null, office_code: null };
     case 'gr_library':
       return { ...NULLS('date,department,title,storage_path,source_url'), used_in_cases: [] };
     default:

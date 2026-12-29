@@ -165,7 +165,7 @@ await t('auth session + /api/me owner', async () => {
   assert.equal(data.session.user.id, 'u-owner');
   const me = await api('/api/me');
   assert.equal(me.role, 'owner');
-  assert.deepEqual(Object.keys(me.profile), ['display_name', 'designation', 'office', 'mine']);
+  assert.deepEqual(Object.keys(me.profile), ['display_name', 'designation', 'office', 'mine', 'auditor_code', 'office_code']);
   assert.equal(store.get('members/u-owner').role, 'owner');
   const m2 = await api('/api/me', { method: 'PATCH', body: { designation: 'कार्यासन अधिकारी' } });
   assert.equal(m2.profile.designation, 'कार्यासन अधिकारी');
@@ -587,11 +587,11 @@ await t('कार्यालयीन काम: office task — xlsx/template
   // cases.audit: cleaned (vibhag from the body type, unknown topics dropped), refused when incomplete
   const au = await api('/api/cases', { body: { subject: 'ग्रा.पं.', work_type: 'office', desk: 'gp', category: 'ग्रामविकास', office: 'शिरजगाव',
     audit: { body_type: 'gp', vibhag: 'x', body_name: ' शिरजगाव ', taluka: 'चांदूर बाजार', district: 'अमरावती', fy: '2024-25', topics: ['वेतन देयके', 'zzz'], extra: 1 } } });
-  assert.deepEqual(store.get(`cases/${au.id}`).audit, { body_type: 'gp', vibhag: 'ग्रामविकास', body_name: 'शिरजगाव', taluka: 'चांदूर बाजार', district: 'अमरावती', fy: '2024-25', topics: ['वेतन देयके'], upvibhag: [] });
+  assert.deepEqual(store.get(`cases/${au.id}`).audit, { body_type: 'gp', vibhag: 'ग्रामविकास', body_name: 'शिरजगाव', taluka: 'चांदूर बाजार', district: 'अमरावती', fy: '2024-25', topics: ['वेतन देयके'], upvibhag: [], hmm_no: '', hmm_date: '' });
   assert.equal(store.get(`cases/${au.id}`).desk, 'gp');
   await rejects(api('/api/cases', { body: { work_type: 'office', audit: { body_type: 'gp', body_name: 'अ', fy: '2024' } } }), 400, 'लेखापरीक्षण प्रकरणाचा तपशील योग्य नाही. कृपया संस्था प्रकार यादीतून निवडावा व वित्तीय वर्ष 2024-25 असे लिहावे, किंवा ते रिकामे ठेवावे, ही विनंती.');
   const blank = await api('/api/cases', { body: { subject: 'x', work_type: 'office', audit: { body_type: '', body_name: '', fy: '' } } });
-  assert.deepEqual(store.get(`cases/${blank.id}`).audit, { body_type: '', vibhag: '', body_name: '', taluka: '', district: '', fy: '', topics: [], upvibhag: [] });
+  assert.deepEqual(store.get(`cases/${blank.id}`).audit, { body_type: '', vibhag: '', body_name: '', taluka: '', district: '', fy: '', topics: [], upvibhag: [], hmm_no: '', hmm_date: '' });
   await rejects(api('/api/cases', { body: { work_type: 'office', desk: 'xx' } }), 400, 'विभाग / कार्यासन योग्य नाही. कृपया यादीतील पर्याय निवडावा, ही विनंती.');
   const c2 = await api('/api/cases', { body: { subject: 'फक्त उत्तर', work_type: 'office' } });
   const r2 = await api('/api/run', { body: { case_id: c2.id, instructions: 'एकूण किती?' } });
@@ -757,6 +757,40 @@ await t('GR: a done request whose file is gone is re-opened as pending', async (
   assert.equal(r.status, 'pending');
   assert.equal(store.get('gr_requests/k2').status, 'pending');
   assert.equal(store.get('gr_requests/k2').reopened_from, 'done');
+});
+
+await t('audit codes on a run, warnings ticked, अर्ध समास date checked', async () => {
+  const me = await api('/api/me', { method: 'PATCH', body: { auditor_code: 'X1 - अबक', office_code: '0001' } });
+  assert.deepEqual([me.profile.auditor_code, me.profile.office_code], ['X1 - अबक', '0001']);
+  const audit = { body_type: 'zp', hmm_no: '9', hmm_date: '26/12/2026' };
+  const c = await api('/api/cases', { body: { subject: 'x', work_type: 'office', audit } });
+  await rejects(api(`/api/cases/${c.id}`, { method: 'PATCH', body: { audit: { ...audit, hmm_date: '2026-12-26' } } }), 400, 'अर्ध समासाचा दिनांक योग्य नाही. कृपया तो यादीतून निवडावा किंवा रिकामा ठेवावा, ही विनंती.');
+  const r = await api('/api/run', { body: { case_id: c.id, instructions: 'x', outputs: ['docx'] } });
+  assert.deepEqual(store.get(`runs/${r.id}`).audit_codes, { lekhaparikshak: 'X1 - अबक', audit_karyalay: '0001', hmm_no: '9', hmm_date: '26/12/2026' });
+  const tick = (index, on) => api(`/api/run/${r.id}/checked`, { method: 'PATCH', body: { index, on } });
+  store.set(`runs/${r.id}`, { ...store.get(`runs/${r.id}`), warnings: ['a', 'b'] });
+  assert.ok(await tick(0, true).catch(e => e) instanceof Error); // still running
+  store.set(`runs/${r.id}`, { ...store.get(`runs/${r.id}`), state: 'done' });
+  await tick(1, true); await tick(0, true); await tick(1, false);
+  assert.deepEqual(store.get(`runs/${r.id}`).warnings_checked, [0]);
+  assert.ok(await tick(2, true).catch(e => e) instanceof Error);
+});
+
+await t('a failed case is deleted: files and assets gone, the number never reused, a running one refused', async () => {
+  const c = await api('/api/cases', { body: { subject: 'अयशस्वी', work_type: 'office' } });
+  const f = await uploadFile(c.id, 'extra_doc', new File([pdfOf(100)], 'क.pdf'));
+  const asset = store.get(`case_files/${f.id}`).asset_id;
+  const r = await api('/api/run', { body: { case_id: c.id, instructions: 'x', outputs: ['docx'] } });
+  store.set(`runs/${r.id}`, { ...store.get(`runs/${r.id}`), state: 'running' });
+  await rejects(api(`/api/cases/${c.id}`, { method: 'DELETE' }), 409, 'case_busy');
+  assert.ok(blobs.has(asset));
+  store.set(`runs/${r.id}`, { ...store.get(`runs/${r.id}`), state: 'failed' });
+  await api(`/api/cases/${c.id}`, { method: 'DELETE' });
+  assert.ok(!store.has(`case_files/${f.id}`) && !blobs.has(asset));
+  const left = store.get(`cases/${c.id}`);
+  assert.ok(left.deleted_at && !left.subject && !left.audit);
+  assert.ok((await api('/api/cases', { body: { subject: 'नवे', work_type: 'office' } })).id > c.id);
+  assert.ok(await api('/api/run', { body: { case_id: c.id, instructions: 'x', outputs: ['docx'] } }).catch(e => e) instanceof Error);
 });
 
 console.log(`ALL ${n} PASSED`);

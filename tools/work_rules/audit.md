@@ -70,16 +70,26 @@ How the format writes (28 objections read):
    रक्कम), योजनेचे नाव, करारनामा क्र., तांत्रिक मान्यता, कार्यारंभ आदेश व मुदत, कंत्राटदाराचे नाव व दर, मोजमाप पुस्तिका क्र. व पान
    क्र., कामाचे एकूण मूल्यांकन, काम पूर्णत्वाचा दिनांक, प्रमाणक क्र. दिनांक व रक्कम, कपातीवजा निव्वळ देय, कामावरील मागील खर्च,
    कामावरील एकूण खर्च, कामाची स्थिती; more than 3 works -> a further table. Purchases / services: vouchers (प्रमाणक क्र.,
-   दिनांक, रक्कम, तपशील, एकूण) and the comparative table of the offers. Only rows the record supports; a value it does not
+   दिनांक, रक्कम, तपशील, एकूण) and the comparative table of the offers. The मोजमाप पुस्तिका पान क्र. is a fact of the format's own row and
+   stays. Only rows the record supports; a value it does not
    give = "नमूद नाही" when the document lacks it, "अस्पष्ट" when unreadable.
 3. **Points** (`abhipray`), numbered by the builder: provision with its full reference (code + rule, or department, GR
    no., date, para) -> what was required -> what the record shows -> the effect. One matter per point; prose, no headings.
-4. **Not in the Word text**: PDF page numbers, library file names, "पडताळणी अपूर्ण", working notes -> spec `sources` (one per
+4. **Orders and letters** (owner 29.12.2026): wherever an administrative / technical sanction, work order, tender notice,
+   agreement, letter or certificate is cited (particulars table and points alike) write: designation of the officer who
+   SIGNED it, office name, जावक क्रमांक, date, then amount / period. Pattern: "<पदनाम>, <कार्यालय>, जा.क्र. <क्रमांक>, दि.
+   <dd/mm/yyyy>, रु.<रक्कम>". The signatory's personal name is never written, the contractor's name is. Designation and
+   office are read from the signature block / letterhead of that very document; the order itself is not uploaded -> the
+   number and date as the later order of the work gives them, designation / office "____" + warning naming the missing
+   order. Two documents give different numbers -> the table carries the number of the order itself (order missing: of the
+   कार्यारंभ आदेश), the difference is a point, naming each document by officer, office, जा.क्र. and date.
+5. **Not in the Word text**: page numbers of any file ("पृ. 3"), "संदर्भ क्र.", any reference to the office noting (टिप्पणी),
+   library file names, "पडताळणी अपूर्ण", working notes -> spec `sources` (one per
    point: provision source + document page) and run warnings. The builder refuses them in the text.
-5. **Codes** (योजना संकेतांक, लेखा शिर्ष, निधीचा स्त्रोत, अर्ध समास क्र. / दिनांक, ऑडीट कार्यालय संकेतांक, लेखा परीक्षकाचा संकेतांक): only
-   from the instruction or this case's own documents, else "____" + warning. NEVER copied from a format / sample file:
+6. **Codes** (योजना संकेतांक, लेखा शिर्ष, निधीचा स्त्रोत, अर्ध समास क्र. / दिनांक, ऑडीट कार्यालय संकेतांक, लेखा परीक्षकाचा संकेतांक): only
+   from run `audit_codes` {lekhaparikshak, audit_karyalay, hmm_no, hmm_date}, the instruction or this case's own documents, else "____" + warning. NEVER copied from a format / sample file:
    the names and codes in it belong to other auditors and other objections.
-6. The format file gives layout and manner only. Its facts, GR numbers and points are not sources: a provision is used only
+7. The format file gives layout and manner only. Its facts, GR numbers and points are not sources: a provision is used only
    after it was read (WORKER.md §3.4); if it cannot be read -> source "____" + warning.
 Digits are English everywhere. Order of objections: 9अ, 9ब, 9क, 9ड; within a kalam by amount.
 

@@ -87,20 +87,22 @@
     return realFetch(u, o);
   };
   /** Worker stand-in: finish a queued run with a Word output (odd ids, contract "Numeric ids"). */
-  async function finishRun(runId, caseId) {
+  async function finishRun(runId, caseId, b64 = 'UEsDBA==', warnings = []) {
     const ids = coll => [...store.keys()].filter(p => collOf(p) === coll).map(p => Number(p.split('/').pop()));
     const odd = coll => { const m = Math.max(0, ...ids(coll)); return m % 2 ? m + 2 : m + 1; };
     const now = new Date().toISOString();
-    const up = await caps.assets.upload(new Blob(['UEsDBA=='], { type: 'text/plain' }));
+    const up = await caps.assets.upload(new Blob([b64], { type: 'text/plain' }));
     const fid = odd('case_files');
+    const name = 'लेखापरीक्षा_आक्षेप_शिरजगाव_2024-25.docx';
+    const version = 1 + [...store.values()].filter(v => v?.case_id === caseId && v.original_name === name).length;
     store.set(`case_files/${fid}`, { id: fid, case_id: caseId, kind: 'office_output', storage_path: 'asset-parts:1', asset_id: null, asset_parts: [up.id],
-      original_name: 'लेखापरीक्षा_आक्षेप_शिरजगाव_2024-25.docx', version: 1, uploaded_by: null, created_at: now,
+      original_name: name, version, uploaded_by: null, created_at: now,
       content_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size_bytes: 6 });
     notify('case_files');
     const r = store.get(`runs/${runId}`);
     store.set(`runs/${runId}`, { ...r, state: 'done', step: 'तयार', last_step: 'तपासणी चालू', finished_at: now, step_at: now,
       summary: 'तपासणी नोंद: 2 कागदपत्रे तपासली. आक्षेप 3 — (1) मोजमाप पुस्तिकेत तपासणी अधिकाऱ्याची स्वाक्षरी नाही; (2) निविदा सूचना प्रसिद्धीचा पुरावा नाही; (3) पूर्णत्व प्रमाणपत्राचा दिनांक ____.',
-      warnings: [], letter_needed: null, essential_points: [], grs_attached: [], grs_missing: [] });
+      warnings, letter_needed: null, essential_points: [], grs_attached: [], grs_missing: [] });
     notify('runs');
     const c = store.get(`cases/${caseId}`);
     store.set(`cases/${caseId}`, { ...c, stage: 'मसुदा तयार', updated_at: now });

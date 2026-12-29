@@ -15,17 +15,15 @@ export default function ProfileForm({ onDone, onSkip, skipLabel = 'नंतर'
   const p = me?.profile;
   const [f, setF] = useState<Profile>({
     display_name: p?.display_name || '', designation: p?.designation || '', office: p?.office || '', mine: p?.mine || '',
+    auditor_code: p?.auditor_code || '', office_code: p?.office_code || '',
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [nameErr, setNameErr] = useState('');
   const set = (k: keyof Profile) => (e: { target: { value: string } }) => setF(s => ({ ...s, [k]: e.target.value.slice(0, MAX) }));
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setErr('');
-    setNameErr('');
-    if (!f.display_name.trim()) return setNameErr('कृपया नाव नमूद करावे.');
     setBusy(true);
     try {
       const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim()])) as unknown as Profile;
@@ -48,12 +46,17 @@ export default function ProfileForm({ onDone, onSkip, skipLabel = 'नंतर'
           {me?.role === 'owner' && <span className="mt-0.5 block text-xs">सर्व्हर अद्ययावत नाही (Worker deploy बाकी).</span>}
         </div>
       )}
-      <Field label="नाव *">
-        <input className="input" maxLength={MAX} autoComplete="name" required aria-invalid={!!nameErr} value={f.display_name} onChange={e => { set('display_name')(e); setNameErr(''); }} />
-        {nameErr && <span className="mt-1 block font-semibold text-red-700 dark:text-red-400" role="alert">{nameErr}</span>}
+      <Field label="नाव">
+        <input className="input" maxLength={MAX} autoComplete="name" value={f.display_name} onChange={set('display_name')} />
       </Field>
       <Field label="पदनाम"><input className="input" maxLength={MAX} placeholder="उदा. कनिष्ठ लेखापरीक्षक" value={f.designation} onChange={set('designation')} /></Field>
       <Field label="कार्यालय / विभाग"><input className="input" maxLength={MAX} placeholder="उदा. स्थानिक निधी लेखापरीक्षा कार्यालय" value={f.office} onChange={set('office')} /></Field>
+      <Field label="लेखा परीक्षकाचा संकेतांक" hint="आक्षेपाच्या शेवटच्या तक्त्यात जसा हवा तसा: संकेतांक - नाव">
+        <input className="input" maxLength={MAX} value={f.auditor_code} onChange={set('auditor_code')} />
+      </Field>
+      <Field label="ऑडीट कार्यालय संकेतांक" hint="रिकामा ठेवल्यास आक्षेपात ____ राहील.">
+        <input className="input" maxLength={MAX} value={f.office_code} onChange={set('office_code')} />
+      </Field>
       <Field label="नस्ती आपल्याकडे असल्याचे दाखवणारी नावे (स्वल्पविरामाने वेगळी)" hint="उदा. माझ्याकडे">
         <input className="input" maxLength={MAX} value={f.mine} onChange={set('mine')} />
       </Field>

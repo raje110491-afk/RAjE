@@ -115,13 +115,13 @@ function Outline({ nodes, go, depth = 0 }: { nodes: OutlineNode[]; go: (p: numbe
   );
 }
 
-export default function PdfViewer({ fileId, url, jumpTo }: { fileId?: number; url?: string; jumpTo?: { page: number; at: number } }) {
+export default function PdfViewer({ fileId, url, jumpTo, fill }: { fileId?: number; url?: string; jumpTo?: { page: number; at: number }; /** fill the parent's height (a pane) */ fill?: boolean }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [outline, setOutline] = useState<OutlineNode[]>([]);
   const [err, setErr] = useState('');
   const [width, setWidth] = useState(0);
   // bookmarks panel: closed by default on phones (it covers the page there)
-  const [showOutline, setShowOutline] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
+  const [showOutline, setShowOutline] = useState(() => !fill && (typeof window === 'undefined' || window.innerWidth >= 768));
   const [pageInput, setPageInput] = useState('');
   const scroller = useRef<HTMLDivElement | null>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
@@ -225,7 +225,7 @@ export default function PdfViewer({ fileId, url, jumpTo }: { fileId?: number; ur
   if (!doc) return <div className="space-y-3"><Skeleton className="h-8 w-1/2" /><Skeleton className="h-[60vh] w-full" /></div>;
 
   return (
-    <div ref={rootRef} className="flex scroll-mt-4 flex-col gap-2">
+    <div ref={rootRef} className={`flex scroll-mt-4 flex-col gap-2 ${fill ? 'h-full min-h-0' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
         {outline.length > 0 && (
           <button className="btn-ghost" onClick={() => setShowOutline(s => !s)} aria-pressed={showOutline}>☰ खूणपट्ट्या</button>
@@ -236,13 +236,13 @@ export default function PdfViewer({ fileId, url, jumpTo }: { fileId?: number; ur
           <button className="btn-ghost">जा</button>
         </form>
       </div>
-      <div className="flex gap-2">
+      <div className={`flex gap-2 ${fill ? 'min-h-0 flex-1' : ''}`}>
         {showOutline && outline.length > 0 && (
           <nav className="card max-h-[75vh] w-64 shrink-0 overflow-auto p-2 max-md:fixed max-md:inset-x-3 max-md:bottom-20 max-md:z-40 max-md:max-h-[50vh] max-md:w-auto" aria-label="खूणपट्ट्या">
             <Outline nodes={outline} go={p => { go(p); if (window.innerWidth < 768) setShowOutline(false); }} />
           </nav>
         )}
-        <div ref={setScroller} className="relative h-[75vh] min-w-0 flex-1 overflow-auto rounded-lg bg-slate-200 p-2 dark:bg-navy-950">
+        <div ref={setScroller} className={`relative ${fill ? 'h-full' : 'h-[75vh]'} min-w-0 flex-1 overflow-auto rounded-lg bg-slate-200 p-2 dark:bg-navy-950`}>
           <div ref={pagesRef} className="flex flex-col gap-3">
             {width > 0 && Array.from({ length: doc.numPages }, (_, i) => <Page key={i} doc={doc} n={i + 1} width={width} root={scrollEl} />)}
           </div>

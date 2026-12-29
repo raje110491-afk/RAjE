@@ -22,9 +22,9 @@ const BAD_DESK = 'विभाग / कार्यासन योग्य न
 const BAD_WORK_TYPE = 'कामाची श्रेणी योग्य नाही. कृपया यादीतील पर्याय निवडावा, ही विनंती.';
 const NASTI_NO_MAX = 100;
 const BAD_NASTI_NO = `नस्ती क्रमांक योग्य नाही. कृपया तो जास्तीत जास्त ${NASTI_NO_MAX} अक्षरांत नमूद करावा, ही विनंती.`;
-const PROFILE_KEYS = ['display_name', 'designation', 'office', 'mine'] as const;
+const PROFILE_KEYS = ['display_name', 'designation', 'office', 'mine', 'auditor_code', 'office_code'] as const;
 const PROFILE_MAX = 120;
-const PROFILE_LABELS: Record<string, string> = { display_name: 'नाव', designation: 'पदनाम', office: 'कार्यालय', mine: 'आपल्याकडे असलेले स्थान' };
+const PROFILE_LABELS: Record<string, string> = { display_name: 'नाव', designation: 'पदनाम', office: 'कार्यालय', mine: 'आपल्याकडे असलेले स्थान', auditor_code: 'लेखा परीक्षकाचा संकेतांक', office_code: 'ऑडीट कार्यालय संकेतांक' };
 const FILE_KINDS = ['proposal', 'extra_doc', 'reply', 'approval', 'court_notice', 'gr', 'template'];
 /** कार्यालयीन काम (office task): its inputs are extra_doc / template rows; the run's outputs are OFFICE_OUTPUT_KEYS. */
 const OFFICE_INPUT_KINDS = ['extra_doc', 'template'];
@@ -219,6 +219,8 @@ async function findCrDup(crNo: unknown, crYear: unknown, exceptId: number | null
   return hit.length ? Number(hit[0].id) : null;
 }
 /** लेखापरीक्षण कक्ष: cases.audit (audit-app/AUDIT_CONTRACT.md) — a plain JSON object of known keys, cleaned in place. */
+const BAD_HMM_DATE = 'अर्ध समासाचा दिनांक योग्य नाही. कृपया तो यादीतून निवडावा किंवा रिकामा ठेवावा, ही विनंती.';
+const HMM_DATE_RE = /^(0[1-9]|[12]\d|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/;
 const BAD_AUDIT = 'लेखापरीक्षण प्रकरणाचा तपशील योग्य नाही. कृपया संस्था प्रकार यादीतून निवडावा व वित्तीय वर्ष 2024-25 असे लिहावे, किंवा ते रिकामे ठेवावे, ही विनंती.';
 const AUDIT_TEXT_MAX = 200;
 /** No field is compulsory: '' = not given. A value that is given must be valid. */
@@ -231,9 +233,10 @@ function cleanAudit(row: Row) {
   const body = AUDIT_BODY_TYPES.find(b => b.id === o.body_type);
   const fy = str('fy');
   if ((!body && str('body_type')) || (fy && !AUDIT_FY_RE.test(fy))) bad(BAD_AUDIT);
+  if (str('hmm_date') && !HMM_DATE_RE.test(str('hmm_date'))) bad(BAD_HMM_DATE);
   const topics = Array.isArray(o.topics) ? AUDIT_TOPICS.filter(t => (o.topics as unknown[]).includes(t)) : [];
   const upvibhag = Array.isArray(o.upvibhag) ? upvibhagFor(body?.id).filter(t => (o.upvibhag as unknown[]).includes(t)) : [];
-  row.audit = { body_type: body?.id ?? '', vibhag: body?.vibhag ?? '', body_name: str('body_name'), taluka: str('taluka'), district: str('district'), fy, topics, upvibhag };
+  row.audit = { body_type: body?.id ?? '', vibhag: body?.vibhag ?? '', body_name: str('body_name'), taluka: str('taluka'), district: str('district'), fy, topics, upvibhag, hmm_no: str('hmm_no'), hmm_date: str('hmm_date') };
 }
 function checkCaseRow(row: Row) {
   if ('audit' in row) cleanAudit(row);
@@ -276,6 +279,34 @@ async function updateCase(id: number, b: unknown) {
   const c = await patchRow('cases', cur, row);
   await log(id, 'case_updated', { fields: Object.keys(row), ...(crChanged ? { cr: crNo ? `${crNo}/${crYear || ''}` : '' } : {}) });
   return c;
+}
+
+const CASE_BUSY = 'या प्रकरणाचे काम चालू आहे. ते पूर्ण झाल्यावर प्रकरण काढता येईल.';
+/** DELETE /api/cases/<id> — the case with its files (rows and assets) is removed for good. Refused while a worker has a run
+ *  of it. An empty marker {id, deleted_at} stays under the id, so a later case never takes the number (its runs, its log
+ *  and its archive folder carry it); its run rows stay, a waiting one is ended. */
+async function deleteCase(id: number) {
+  const v = await viewer();
+  if (!v.canWrite) fail(403, 'read-only', { reason: READ_ONLY });
+  const c = await caseRow(id);
+  if (!c || c.deleted_at) return { ok: true };
+  const runs = (await listRows('runs')).filter(r => Number(r.case_id) === id);
+  if (runs.some(r => isActive(r) && !isWaiting(r) && !(r.state === 'queued' && r.dispatch_unsure))) fail(409, 'case_busy', { reason: CASE_BUSY });
+  for (const r of runs) if (r.state === 'queued' || r.state === 'running') await patchRow('runs', r, { state: 'failed', step: 'प्रकरण काढले', finished_at: nowIso() });
+  const db = await needDb();
+  const files = (await listRows('case_files')).filter(f => Number(f.case_id) === id);
+  const assets = await cap('assets');
+  let left = 0; // assets the platform kept
+  for (const f of files) {
+    await db.doc(`case_files/${f.id}`).delete();
+    const p = pointer(f);
+    const list = p ? p.parts || [p.id!] : [];
+    if (assets && list.length) left += list.length - (await dropAssets(assets, list, new Map())).gone;
+  }
+  await db.doc(`cases/${id}`).set({ id, work_type: c.work_type ?? null, stage: CLOSED_STAGE, subject: '', created_at: c.created_at, updated_at: nowIso(), deleted_at: nowIso() });
+  await log(id, 'case_deleted', { files: files.length, assets_left: left });
+  bumpStorage();
+  return { ok: true };
 }
 
 // ---------- runs ----------
@@ -349,7 +380,7 @@ async function startRun(b: Row) {
     const files = await listRows('case_files');
     if (!files.some(f => Number(f.case_id) === caseId && f.kind === 'proposal')) bad('upload the proposal PDF first');
   }
-  if (!c) return bad('case not found', 404);
+  if (!c || c.deleted_at) return bad('case not found', 404);
   const active = await activeRun(caseId);
   if (active) {
     // a run left waiting by a failed firing: fire again instead of refusing (the user's retry)
@@ -360,9 +391,27 @@ async function startRun(b: Row) {
     if (isWaiting(active)) fail(409, 'run_waiting', { run_id: active.id, reason: RUN_WAITING });
     fail(409, 'run_active', { run_id: active.id });
   }
-  const run = await insertRow('runs', { case_id: caseId, instructions: instructions || null, created_by: await me(), outputs: outs, kind: 'full', dispatch_tries: 0 });
+  const run = await insertRow('runs', { case_id: caseId, instructions: instructions || null, created_by: await me(), outputs: outs, kind: 'full', dispatch_tries: 0,
+    ...(office ? { audit_codes: await auditCodes(c) } : {}) });
   const r = await dispatch(run, c, startedOf(run, true));
   return { ...r, queued: false };
+}
+/** The codes printed in the objection format, as they stand when the run is asked ('' = not given -> "____"). */
+async function auditCodes(c: Row) {
+  const p = profileOf(await ownerRow().catch(() => null));
+  const a = (c.audit && typeof c.audit === 'object' ? c.audit : {}) as Row;
+  return { lekhaparikshak: p.auditor_code, audit_karyalay: p.office_code, hmm_no: String(a.hmm_no || ''), hmm_date: String(a.hmm_date || '') };
+}
+/** PATCH /api/run/<id>/checked — one "तपासण्याचे मुद्दे" line of a finished run ticked / unticked (runs.warnings_checked = indexes). */
+async function checkWarning(id: number, b: Row) {
+  const run = await getRow('runs', id);
+  if (!run) return bad('not found', 404);
+  const n = Array.isArray(run.warnings) ? run.warnings.length : 0;
+  const i = Number(b.index);
+  if (!Number.isInteger(i) || i < 0 || i >= n || isActive(run)) bad('index');
+  const set = new Set((Array.isArray(run.warnings_checked) ? run.warnings_checked : []).map(Number));
+  if (b.on) set.add(i); else set.delete(i);
+  return patchRow('runs', run, { warnings_checked: [...set].sort((x, y) => x - y) });
 }
 async function startEdit(b: unknown) {
   if (!b || typeof b !== 'object' || Array.isArray(b)) bad('माहिती पाठवली नाही');
@@ -1051,6 +1100,7 @@ export async function artifactApi<T>(path: string, opt: { method?: string; body?
   let m: RegExpExecArray | null;
   const out = await (async (): Promise<unknown> => {
     if ((m = /^\/api\/run\/(\d+)\/fire$/.exec(p)) && M === 'POST') return fireRun(Number(m[1]));
+    if ((m = /^\/api\/run\/(\d+)\/checked$/.exec(p)) && M === 'PATCH') return checkWarning(Number(m[1]), b);
     if (p === '/api/gr/request' && M === 'POST') return grRequestApi(b);
     if (p === '/api/gr/requests' && M === 'GET') return grRequests();
     if (p === '/api/storage' && M === 'GET') return getStorageUsage();
@@ -1066,6 +1116,7 @@ export async function artifactApi<T>(path: string, opt: { method?: string; body?
     if (p === '/api/members' && M === 'POST') return fail(409, 'members_artifact', { reason: MEMBERS_HERE });
     if (p === '/api/cases' && M === 'POST') return createCase(b);
     if ((m = /^\/api\/cases\/(\d+)$/.exec(p)) && M === 'PATCH') return updateCase(Number(m[1]), opt.body);
+    if ((m = /^\/api\/cases\/(\d+)$/.exec(p)) && M === 'DELETE') return deleteCase(Number(m[1]));
     if (p === '/api/run' && M === 'POST') return startRun(b);
     if (p === '/api/edit' && M === 'POST') return startEdit(opt.body);
     if ((m = /^\/api\/files\/(\d+)$/.exec(p)) && M === 'GET') return artifactFileUrl(Number(m[1]));

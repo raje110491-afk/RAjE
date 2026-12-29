@@ -56,7 +56,9 @@ BLANK = "____"
 WIDTH = 9390
 DIRECTIVES = ("मान्यता घ्यावी", "खात्री पटवावी", "पूर्तता करावी", "स्पष्टता करावी", "खुलासा करावा", "प्रयोजन स्पष्ट करावे",
               "जबाबदारी निश्चित करावी", "प्रशासकीय कार्यवाही करावी")  # GR 24.08.2023 para 8.3
-NOTES = re.compile(r"पीडीएफ\s*पृ|LIB/|library/|\.pdf|पडताळणी\s+अपूर्ण", re.I)  # working notes never printed
+NOTES = re.compile(r"पीडीएफ|LIB/|library/|\.pdf|पडताळणी\s+अपूर्ण|पृ\.|पृष्ठ\s*(?:क्र\S*\s*)?[0-9०-९]|संदर्भ\s*क्र|संदर्भीय", re.I)
+# owner 29.12.2026: no page number, no reference to a noting or a "संदर्भ क्र." anywhere in an objection
+NOTING = re.compile(r"टिप्पणी")
 DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 DEVA_RUN = re.compile(r"[\u0900-\u097F\u200c\u200d]+")
 
@@ -222,9 +224,9 @@ def validate(spec):
         shown = json.dumps({k: v for k, v in o.items() if k not in ("sources", "hishob")}, ensure_ascii=False)
         own = re.sub(r"“[^”]*”", "", shown)   # quotes stay verbatim
         errs += [f"objection {i}: direction '{d}' (GR 24.08.2023 para 8.3 forbids it)" for d in DIRECTIVES if d in own]
-        m = NOTES.search(shown)
+        m = NOTES.search(shown) or NOTING.search(own)
         if m:
-            errs.append(f"objection {i}: working note '{m.group(0)}' in the text (goes into 'sources' or a warning)")
+            errs.append(f"objection {i}: working note / reference '{m.group(0)}' in the text (goes into 'sources' or a warning)")
     if errs:
         raise SpecError("; ".join(errs))
 

@@ -162,7 +162,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .channel('runs-all')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'runs' }, payload => {
         const row = payload.new as Run;
-        if (!row?.id) return;
+        if (!row?.id || row.step === 'प्रकरण काढले') return;
         const prev = runState.current.get(row.id);
         runState.current.set(row.id, row.state);
         if ((prev === 'queued' || prev === 'running') && (row.state === 'done' || row.state === 'failed')) {
@@ -230,7 +230,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // कार्यालयीन काम tasks live in the same store but never in the proposal lists, counters or pickers
   const proposalCases = useMemo(() => cases.filter(c => !isOfficeCase(c)), [cases]);
-  const officeCases = useMemo(() => cases.filter(isOfficeCase), [cases]);
+  const officeCases = useMemo(() => cases.filter(c => isOfficeCase(c) && !c.deleted_at), [cases]);
   const value = useMemo(
     () => ({ cases: proposalCases, officeCases, letters, loading, error, refresh, setStage, patchLocal, setCaseLetters }),
     [proposalCases, officeCases, letters, loading, error, refresh, setStage, patchLocal, setCaseLetters],

@@ -38,8 +38,9 @@ function DlBtn({ f }: { f: CaseFile }) {
 }
 
 /** One instruction (right bubble) and its answer (left bubble). `made` = result files stored by this run. */
-function Turn({ r, made }: { r: Run; made: CaseFile[] }) {
+function Turn({ r, made, brief }: { r: Run; made: CaseFile[]; /** warnings / failure of this run are shown beside the chat */ brief?: boolean }) {
   const { targets, text } = splitTargets(r.instructions);
+  const auto = text.startsWith('लेखापरीक्षण प्रकरण:'); // the page's own start instruction, not a message of the auditor
   const needFire = ARTIFACT && runNeedsFire(r);
   const active = !needFire && runActive(r);
   const warns = runWarningTexts(r.warnings);
@@ -50,7 +51,12 @@ function Turn({ r, made }: { r: Run; made: CaseFile[] }) {
         <div className="min-w-0 max-w-[92%] rounded-2xl rounded-br-sm bg-navy-700 px-3 py-2 text-white dark:bg-navy-600">
           <div className="mb-0.5 text-xs opacity-80">{fmtDateTime(r.created_at)}</div>
           {targets.length > 0 && <div className="mb-1 text-xs font-bold opacity-90">बदल: {targets.join(', ')}</div>}
-          <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text || '—'}</div>
+          {auto ? (
+            <details>
+              <summary className="cursor-pointer">लेखापरीक्षण सुरू केले</summary>
+              <div className="mt-1 whitespace-pre-wrap break-words text-sm opacity-90 [overflow-wrap:anywhere]">{text}</div>
+            </details>
+          ) : <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text || '—'}</div>}
           {outs.length > 0 && <div className="mt-1 text-xs opacity-80">फाइल: {outs.map(k => OFFICE_OUTPUT_LABEL[k as OfficeOutputKey] || k).join(', ')}</div>}
         </div>
       </div>
@@ -64,11 +70,11 @@ function Turn({ r, made }: { r: Run; made: CaseFile[] }) {
             : r.state === 'done' ? <Chip tone="green">✓ तयार</Chip> : <Chip tone="red">अयशस्वी</Chip>}
           {active && r.step && <span className="min-w-0 break-words text-sm text-slate-600 dark:text-slate-300">{r.step}</span>}
         </div>
-        {needFire && <RunNotStarted run={r} />}
-        {r.state === 'failed' && <div className="break-words text-sm text-red-900 [overflow-wrap:anywhere] dark:text-red-200">{r.step || 'कारण उपलब्ध नाही'}</div>}
+        {needFire && !brief && <RunNotStarted run={r} />}
+        {r.state === 'failed' && !brief && <div className="break-words text-sm text-red-900 [overflow-wrap:anywhere] dark:text-red-200">{r.step || 'कारण उपलब्ध नाही'}</div>}
         {r.state === 'done' && r.summary && <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{r.summary}</div>}
         {r.state === 'done' && made.length > 0 && <div className="flex flex-wrap gap-1.5">{made.map(f => <DlBtn key={f.id} f={f} />)}</div>}
-        {warns.length > 0 && (
+        {warns.length > 0 && !brief && (
           <details className="rounded-lg border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100">
             <summary className="cursor-pointer font-semibold">⚠ तपासण्याचे मुद्दे ({warns.length})</summary>
             <ul className="mt-1 list-disc space-y-1 pl-5">{warns.map((w, k) => <li key={k} className="break-words">{w}</li>)}</ul>
@@ -79,7 +85,11 @@ function Turn({ r, made }: { r: Run; made: CaseFile[] }) {
   );
 }
 
-export default function OfficeChat({ caseId, onChanged }: { caseId: number; onChanged?: () => void }) {
+/** Text put into the message box from the preview ("येथे बदल हवा"); `at` changes with every press. */
+export interface ChatInsert { text: string; file: string; at: number }
+
+/** `pane`: inside the case workspace (own scroll, no header; the newest run's warnings / failure are shown beside it). */
+export default function OfficeChat({ caseId, onChanged, pane, insert }: { caseId: number; onChanged?: () => void; pane?: boolean; insert?: ChatInsert | null }) {
   const toast = useToast();
   const canWrite = useCanWrite();
   const runs = useRuns(caseId);
@@ -92,6 +102,8 @@ export default function OfficeChat({ caseId, onChanged }: { caseId: number; onCh
   const [busy, setBusy] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
   const loadFiles = useCallback(async () => {
     const { data } = await sb().from('case_files').select('*').eq('case_id', caseId).order('created_at', { ascending: true });
     setFiles(((data as CaseFile[]) || []).filter(f => f.kind !== 'spec'));
@@ -110,7 +122,23 @@ export default function OfficeChat({ caseId, onChanged }: { caseId: number; onCh
     const to = turns[i + 1]?.created_at;
     return (files || []).filter(f => f.kind === 'office_output' && f.created_at >= from && (!to || f.created_at < to));
   };
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }); }, [turns.length]);
+  useEffect(() => {
+    if (!pane) endRef.current?.scrollIntoView({ block: 'nearest' });
+    else if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; // never moves the page itself
+  }, [turns.length, latest?.state, pane]);
+  useEffect(() => {
+    if (!insert) return;
+    setText(t => `${t.trimEnd()}${t.trim() ? '\n' : ''}${insert.text}`.slice(0, MAX_CHARS));
+    setTargets(s => (s.includes(insert.file) ? s : [...s, insert.file]));
+    const id = setTimeout(() => {
+      const b = boxRef.current;
+      if (!b) return;
+      b.focus({ preventScroll: true });
+      b.setSelectionRange(b.value.length, b.value.length);
+      b.scrollTop = b.scrollHeight;
+    }, 50);
+    return () => clearTimeout(id);
+  }, [insert]);
   const working = !!latest && runActive(latest) && !(ARTIFACT && runNeedsFire(latest));
   const canSend = canWrite && !busy && !working && text.trim().length > 0;
   async function send(e?: FormEvent) {
@@ -141,24 +169,26 @@ export default function OfficeChat({ caseId, onChanged }: { caseId: number; onCh
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
   };
   return (
-    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-navy-800 dark:bg-navy-900" aria-label="AI सुधारणा-चॅट">
-      <div className="edit-head flex items-center gap-3 px-4 py-3">
+    <section className={pane ? 'flex h-full min-h-0 min-w-0 flex-col' : 'min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-navy-800 dark:bg-navy-900'} aria-label="AI सुधारणा-चॅट">
+      {!pane && <div className="edit-head flex items-center gap-3 px-4 py-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-black text-orange-700">AI</span>
         <div className="min-w-0">
           <div className="text-lg font-bold">AI सुधारणा-चॅट</div>
           <div className="text-sm text-white/90">तयार फाइलमध्ये बदल हवा असल्यास येथे लिहावे</div>
         </div>
-      </div>
-      <div className="space-y-4 p-3">
+      </div>}
+      <div className={pane ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4 p-3'}>
+        <div ref={listRef} className={pane ? 'min-h-0 flex-1 overflow-y-auto p-3' : ''}>
         {!runs ? <div className="flex justify-center p-4"><Spinner /></div> : turns.length === 0 ? (
           <p className="rounded-2xl rounded-tl-sm bg-slate-100 p-3 text-sm dark:bg-navy-800">अजून कोणताही संदेश नाही.</p>
         ) : (
-          <ol className="space-y-4">{turns.map((r, i) => <Turn key={r.id} r={r} made={madeBy(i)} />)}</ol>
+          <ol className="space-y-4">{turns.map((r, i) => <Turn key={r.id} r={r} made={madeBy(i)} brief={pane && r.id === latest?.id} />)}</ol>
         )}
         <div ref={endRef} />
+        </div>
         {canWrite && (
-          <form onSubmit={e => void send(e)} className="space-y-2">
-            {results.length > 0 && (
+          <form onSubmit={e => void send(e)} className={pane ? 'max-h-[65%] shrink-0 space-y-2 overflow-y-auto border-t border-slate-200 p-3 dark:border-navy-800' : 'space-y-2'}>
+            {results.length > (pane ? 1 : 0) && (
               <fieldset>
                 <legend className="mb-1 text-sm font-semibold">कोणत्या फाइलमध्ये बदल? <span className="font-normal text-slate-500 dark:text-slate-400">(निवडले नाही तर सूचनेप्रमाणे)</span></legend>
                 <div className="flex flex-wrap gap-1.5">
@@ -192,7 +222,8 @@ export default function OfficeChat({ caseId, onChanged }: { caseId: number; onCh
               )}
               <textarea
                 id={`office-msg-${caseId}`}
-                className="block min-h-[130px] w-full resize-y rounded-xl bg-transparent px-3 py-3 text-lg outline-none"
+                ref={boxRef}
+                className={`block w-full resize-y rounded-xl bg-transparent px-3 py-3 outline-none ${pane ? 'min-h-[96px] text-base' : 'min-h-[130px] text-lg'}`}
                 placeholder="उदा. आक्षेप क्र. 3 मध्ये मोजमाप पुस्तिकेतील नोंदीचा तपशील जोडावा; आक्षेप क्र. 5 वगळावा"
                 value={text}
                 maxLength={MAX_CHARS}

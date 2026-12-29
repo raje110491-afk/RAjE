@@ -17,7 +17,7 @@ path is the office-type case of docs/WORKER.md §3, so `tools/desk_publish.py` e
 | title | `subject` | `<नाव> <प्रकार>, ता. <तालुका>, जि. <जिल्हा> — वित्तीय वर्ष <fy>` |
 
 `audit` (new field, plain JSON object):
-`{body_type, vibhag, body_name, taluka, district, fy, topics: []}`. The page checks and cleans it (`api.ts cleanAudit`:
+`{body_type, vibhag, body_name, taluka, district, fy, topics: [], upvibhag: [], hmm_no, hmm_date (dd/mm/yyyy)}`. The page checks and cleans it (`api.ts cleanAudit`:
 unknown keys / topics dropped, `vibhag` derived from `body_type`). No field is compulsory: "" = not given.
 
 ## Inputs and run
@@ -31,6 +31,13 @@ unknown keys / topics dropped, `vibhag` derived from `body_type`). No field is c
   लेखापरीक्षा विषय: <topics, comma-separated | सर्व>
   <the auditor's instruction, or the default: audit the attached documents by topic under the accounts codes, Acts and GRs and write objections>
   ```
+- `runs.audit_codes` (written by the page when a run is asked) = `{lekhaparikshak, audit_karyalay, hmm_no, hmm_date}` from
+  the auditor's profile (`members.auditor_code`, `office_code`) and `cases.audit`; "" = not given.
+- `runs.warnings_checked` (page only) = indexes of `warnings` the auditor ticked as checked; the worker never writes it.
+- The case page shows the newest `office_output` Word / PDF file as a preview beside the chat; a passage picked there comes
+  as "आक्षेप क्र. <n>, मजकूर “…”: <what to change>".
+- Deleted case (page only): `cases/<id>` = `{id, work_type, stage: "बंद", subject: "", deleted_at, …}`; its files and assets are gone, its runs ended.
+  The worker never works a case with `deleted_at` and never reuses its number.
 - Correction chat (OfficeChat): a later run on the same case, as for office tasks (newest `office_output` = input).
 - The page fires `meta/config.trigger_id` (or `triggers[<viewer id>]`), unchanged — set it once the audit worker task exists.
 

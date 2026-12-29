@@ -16,7 +16,7 @@ import { useData, useLatestRuns } from '../lib/data';
 import { useCanWrite } from '../lib/auth';
 import {
   AUDIT_BODY_TYPES, AUDIT_DEFAULT_OUTPUTS, AUDIT_OUTPUT_KEYS, AUDIT_STAGES, AUDIT_TOPICS, upvibhagFor, hasUpvibhag, AUDIT_VIBHAG, auditBodyOf, auditFileLabel,
-  auditStage, OFFICE_ACCEPT, OFFICE_OUTPUT_LABEL, OFFICE_STEPS, OFFICE_WORK_TYPE, RUN_STATE_LABEL,
+  auditStage, OFFICE_ACCEPT, RUNS_RELOAD_EVENT, OFFICE_OUTPUT_LABEL, OFFICE_STEPS, OFFICE_WORK_TYPE, RUN_STATE_LABEL,
   runActive, runNeedsFire, runTone, stageTone, type AuditBodyType, type AuditInfo, type OfficeOutputKey,
 } from '../lib/constants';
 import { fmtBytes, fmtDateTime, runWarningTexts } from '../lib/format';
@@ -372,10 +372,48 @@ function RunBox({ run }: { run: Run }) {
   );
 }
 
+/** Case page: add documents to an existing case and start the audit (again), e.g. after a run that had no documents. */
+function AddDocs({ c, hasInputs, working, onChanged }: { c: Case; hasInputs: boolean; working: boolean; onChanged: () => void }) {
+  const toast = useToast();
+  const [docs, setDocs] = useState<File[]>([]);
+  const [busy, setBusy] = useState('');
+  const a = auditOf(c);
+  async function start() {
+    setBusy('फाइल अपलोड करत आहे…');
+    try {
+      await uploadAndRun(c.id, docs, [], a ? auditInstruction(a, DEFAULT_INSTR) : DEFAULT_INSTR, AUDIT_DEFAULT_OUTPUTS, setBusy);
+      toast('लेखापरीक्षण सुरू झाले. आक्षेपांची फाइल याच प्रकरणात मिळेल.');
+      setDocs([]);
+    } catch (err) {
+      toast(humanError(err), 'err');
+    } finally {
+      setBusy('');
+      window.dispatchEvent(new Event(RUNS_RELOAD_EVENT));
+      onChanged();
+    }
+  }
+  return (
+    <Section title="📎 कागदपत्रे अपलोड करा">
+      <div className="space-y-3">
+        <FilePick label={UPLOAD_LABEL} hint={`PDF, JPG, PNG, TIF, Word (DOCX), Excel (XLSX) — जास्तीत जास्त ${MAX_FILES}.`} files={docs} onChange={setDocs} />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn-primary" disabled={!!busy || working || (!docs.length && !hasInputs)} onClick={() => void start()}>
+            {busy ? <Spinner className="h-4 w-4" /> : <span aria-hidden="true">▶</span>} {docs.length ? 'अपलोड करून लेखापरीक्षण सुरू करा' : 'लेखापरीक्षण पुन्हा सुरू करा'}
+          </button>
+          {busy ? <span className="text-sm text-slate-600 dark:text-slate-300" role="status">{busy}</span>
+            : working ? <span className="text-sm text-slate-500 dark:text-slate-400">काम चालू आहे — ते पूर्ण झाल्यावर सुरू करता येईल.</span>
+            : !docs.length && !hasInputs ? <span className="text-sm text-slate-500 dark:text-slate-400">आधी फाइल्स निवडाव्यात.</span> : null}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function TaskDetail({ id }: { id: number }) {
   const { officeCases, loading, refresh } = useData();
   const c = officeCases.find(x => x.id === id);
   const runs = useRuns(id);
+  const canWrite = useCanWrite();
   const [files, setFiles] = useState<CaseFile[] | null>(null);
   const loadFiles = useCallback(async () => {
     const { data } = await sb().from('case_files').select('*').eq('case_id', id).order('created_at', { ascending: false });
@@ -406,6 +444,10 @@ function TaskDetail({ id }: { id: number }) {
       <Section title="स्थिती व तपासणी नोंद">
         {!runs ? <Spinner /> : latest ? <RunBox run={latest} /> : <p className="text-sm">अजून लेखापरीक्षण सुरू झालेले नाही.</p>}
       </Section>
+      {canWrite && files && runs && (
+        <AddDocs key={id} c={c} hasInputs={inputs.length > 0} working={!!latest && runActive(latest) && !(ARTIFACT && runNeedsFire(latest))}
+          onChanged={() => { void refresh(); void loadFiles(); }} />
+      )}
       <Section title={`लेखापरीक्षा आक्षेप — तयार फाइल्स (${outputs.length})`}>
         {!files ? <Spinner /> : outputs.length ? (
           <ul className="divide-y divide-slate-200 dark:divide-navy-800">{outputs.map(f => <FileRow key={f.id} f={f} label={auditFileLabel(f.original_name) || undefined} />)}</ul>

@@ -1,3 +1,4 @@
+import iconSvg from '../../public/icon.svg?raw';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, useCanWrite } from '../lib/auth';
@@ -92,10 +93,13 @@ function ActiveRunsBar({ className = '' }: { className?: string }) {
   );
 }
 
+// inlined: the artifact page is not served from the site root, so "/icon.svg" does not load there
+const ICON = `data:image/svg+xml,${encodeURIComponent(iconSvg)}`;
+
 export function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <img src="/icon.svg" alt="" className="h-10 w-10" />
+      <img src={ICON} alt="" className="h-10 w-10" />
       <div className="leading-tight">
         <div className="font-head text-xl font-bold text-navy-800 dark:text-white">लेखापरीक्षण कक्ष</div>
         <div className="text-sm text-slate-500 dark:text-slate-400">स्थानिक निधी लेखापरीक्षा • अमरावती</div>
@@ -334,7 +338,7 @@ export default function Layout() {
       <div className="min-w-0 flex-1">
         <header className={`no-print sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur dark:border-navy-800 dark:bg-navy-900/95 md:hidden ${nasti ? 'hidden' : ''}`}>
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/icon.svg" alt="" className="h-8 w-8 shrink-0" />
+            <img src={ICON} alt="" className="h-8 w-8 shrink-0" />
             <span className="truncate font-head text-lg font-bold">लेखापरीक्षण कक्ष</span>
           </div>
           <div className="flex shrink-0 items-center gap-1">

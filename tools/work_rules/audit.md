@@ -83,7 +83,9 @@ How the format writes (28 objections read):
    later order of the work often names it with officer, office, number and date (the "संदर्भ" list at the head of the
    कार्यारंभ आदेश): take all four from that line; what no document gives = "____" + warning naming the missing order. Different
    numbers for one order -> the table carries the one given together with the officer's designation, the difference is a
-   point. A condition that stands ONLY in the office noting (टिप्पणी) is not made a point; say so in a warning.
+   point. A condition that stands ONLY in the office noting (टिप्पणी)
+   IS made a point (owner 29.12.2026), introduced "निविदा मंजुरीच्या अटीनुसार …" without the word टिप्पणी, the condition's
+   number or a page; its source goes to `sources`.
 5. **Not in the Word text**: page numbers of any file ("पृ. 3"), "संदर्भ क्र.", any reference to the office noting (टिप्पणी),
    library file names, "पडताळणी अपूर्ण", working notes -> spec `sources` (one per
    point: provision source + document page) and run warnings. The builder refuses them in the text.

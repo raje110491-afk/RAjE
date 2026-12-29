@@ -1,0 +1,7 @@
+node_modules/
+audit-app/dist-artifact/
+audit-app/dist/
+audit-app/test/shots/
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,57 @@
+# लेखापरीक्षण कक्ष — data contract (delta over audit-app/src/lib/artifact/README.md)
+
+audit-app is derived from the प्रस्ताव कक्ष app (dashboard-app, not part of this repository) and keeps the same artifact data layer: same collections, fields, ids
+(page even / worker odd), file storage, run lifecycle and capabilities. Only what differs is listed here. The worker
+path is the office-type case of docs/WORKER.md §3, so `tools/desk_publish.py` etc. work unchanged.
+
+## Audit case = `cases` doc with `work_type: "office"`
+
+| Audit field | Stored in | Values |
+|---|---|---|
+| संस्था प्रकार | `desk` (and `audit.body_type`) | `gp` ग्रामपंचायत, `ps` पंचायत समिती, `zp` जिल्हा परिषद, `np` नगरपंचायत, `npr` नगरपरिषद |
+| विभाग | `category` (and `audit.vibhag`) | `ग्रामविकास` (gp, ps, zp) / `नगरविकास` (np, npr) |
+| संस्थेचे नाव | `office` (and `audit.body_name`) | text |
+| तालुका, जिल्हा | `audit.taluka`, `audit.district` | text, may be "" |
+| वित्तीय वर्ष | `audit.fy` | `YYYY-YY`, e.g. `2024-25` |
+| लेखापरीक्षा विषय | `audit.topics` | subset, in this order: निविदा व खरेदी, विकास कामे (बांधकाम), नोंदवह्या व नमुने, वेतन देयके, निवृत्तिवेतन देयके, इतर देयके, जमा व वसुली, अनुदाने (वित्त आयोग इ.); `[]` = all |
+| title | `subject` | `<नाव> <प्रकार>, ता. <तालुका>, जि. <जिल्हा> — वित्तीय वर्ष <fy>` |
+
+`audit` (new field, plain JSON object):
+`{body_type, vibhag, body_name, taluka, district, fy, topics: []}`. The page checks and cleans it (`api.ts cleanAudit`:
+unknown keys / topics dropped, `vibhag` derived from `body_type`).
+
+## Inputs and run
+- Uploaded documents: `case_files` kind `extra_doc`; an optional objection format: kind `template`. The upload picker
+  accepts pdf, jpg/jpeg, png, tif/tiff, docx, xlsx (storage as in README: PDF/JPEG/PNG ≤ 19 MiB = one asset, the rest
+  base64 parts).
+- Run: `runs` `kind: "full"`, `outputs` ⊆ `["docx", "xlsx", "pdf"]` (default `["docx"]`). `instructions` always start with
+  the audit details, so a worker that reads only the run has them:
+  ```
+  लेखापरीक्षण प्रकरण: <विभाग> — <प्रकार>: <नाव>; तालुका: <..|____>; जिल्हा: <..|____>; वित्तीय वर्ष: <fy>
+  लेखापरीक्षा विषय: <topics, comma-separated | सर्व>
+  <the auditor's instruction, or the default: audit the attached documents by topic under the accounts codes, Acts and GRs and write objections>
+  ```
+- Correction chat (OfficeChat): a later run on the same case, as for office tasks (newest `office_output` = input).
+- The page fires `meta/config.trigger_id` (or `triggers[<viewer id>]`), unchanged — set it once the audit worker task exists.
+
+## Stages (`cases.stage`)
+`प्राप्त` → `तपासणी चालू` → `आक्षेप मसुदा तयार` → `वरिष्ठांकडे सादर` → `संस्थेस पाठवले` → `पूर्तता प्राप्त` → `अंतिम अहवाल` → `बंद`.
+The page sets `तपासणी चालू` on a run's first firing. The auditor sets the later stages on the case page.
+The README's own values are still accepted and shown as aliases: `अभ्यास चालू` = तपासणी चालू, `मसुदा तयार` = आक्षेप मसुदा
+तयार. A worker should write `आक्षेप मसुदा तयार` after a done run. `मसुदा तयार` (the office-task default) also works.
+
+## What the worker must write back (docs/WORKER.md §3.9)
+- `case_files` kind `office_output`, one row per file. Name the Word objections file `लेखापरीक्षा_आक्षेप_<संस्था>_<fy>.docx`.
+  An optional check-note file has `तपासणी` in its name, e.g. `तपासणी_नोंद_<संस्था>_<fy>.docx`. The page labels the files
+  "लेखापरीक्षा आक्षेप (Word)" and "तपासणी नोंद". If the same name comes again, it is the next `version`.
+- `runs`: steps `फाइल्स वाचत आहे` → `माहिती जुळवत आहे` → `फाइल तयार करत आहे` → `तपासणी चालू`, then `state: "done"` with
+  `finished_at`. The page shows `summary` (≤ 2000 chars, Marathi) as "तपासणी नोंद". Also set `warnings`
+  ("पडताळणी अपूर्ण — …"), `letter_needed: null`, `essential_points: []`, `grs_attached: []`, `grs_missing: []`. Use
+  `failed` only when nothing was produced, with the reason in `step`.
+- `cases`: `stage` `आक्षेप मसुदा तयार`, `updated_at`, plus activity rows `stage_changed` {from, to} and `run_done` / `run_failed`.
+
+## उपविभाग (29.12.2026)
+`audit.upvibhag` (string[]; only for body types zp / ps, else []) = the selected sub-departments from AUDIT_UPVIBHAG:
+सामान्य प्रशासन, ग्रामपंचायत, शिक्षण, बांधकाम, लघुपाटबंधारे, ग्रामीण पाणीपुरवठा, आरोग्य, कृषी, पशुसंवर्धन, समाजकल्याण,
+महिला व बालकल्याण, एकात्मिक बालविकास, वित्त (PS: 13); ZP: महिला व बालकल्याण व एकात्मिक बालविकास = one विभाग (12) (headings of the LFA 51st PRI review report 2021-22, contents pp. 4-5).
+[] = all. The run instruction carries a third line "उपविभाग: …". The worker groups objections by उपविभाग for a ZP / PS.

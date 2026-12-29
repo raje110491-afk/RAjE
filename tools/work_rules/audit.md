@@ -79,10 +79,11 @@ How the format writes (28 objections read):
    agreement, letter or certificate is cited (particulars table and points alike) write: designation of the officer who
    SIGNED it, office name, जावक क्रमांक, date, then amount / period. Pattern: "<पदनाम>, <कार्यालय>, जा.क्र. <क्रमांक>, दि.
    <dd/mm/yyyy>, रु.<रक्कम>". The signatory's personal name is never written, the contractor's name is. Designation and
-   office are read from the signature block / letterhead of that very document; the order itself is not uploaded -> the
-   number and date as the later order of the work gives them, designation / office "____" + warning naming the missing
-   order. Two documents give different numbers -> the table carries the number of the order itself (order missing: of the
-   कार्यारंभ आदेश), the difference is a point, naming each document by officer, office, जा.क्र. and date.
+   office are read from the signature block / letterhead of that very document; the order itself is not uploaded -> a
+   later order of the work often names it with officer, office, number and date (the "संदर्भ" list at the head of the
+   कार्यारंभ आदेश): take all four from that line; what no document gives = "____" + warning naming the missing order. Different
+   numbers for one order -> the table carries the one given together with the officer's designation, the difference is a
+   point. A condition that stands ONLY in the office noting (टिप्पणी) is not made a point; say so in a warning.
 5. **Not in the Word text**: page numbers of any file ("पृ. 3"), "संदर्भ क्र.", any reference to the office noting (टिप्पणी),
    library file names, "पडताळणी अपूर्ण", working notes -> spec `sources` (one per
    point: provision source + document page) and run warnings. The builder refuses them in the text.

@@ -26,10 +26,10 @@ REPO = the local clone of this repository (the folder that holds this file). All
    01_adhiniyam_niyam_sanhita, 02_shasan_nirnay, 03_lekhapariksha_ahwal, 04_margadarshak_sahitya each carry an
    INDEX.tsv. The library is read only: never change, commit to or copy its PDFs into `cases/`.
 3. Fonts and OCR: `sh fonts/install_fonts.sh` (must print "tesseract mar installed"; Sakal Marathi for previews).
-4. **Lock** = the page's `meta/worker` doc (the one worker-only doc). ArtifactData get `meta/worker`. If `state` =
-   "running" and `at` is less than 2 h old, another worker is active: stop at once (write nothing). Else set it (pinned
-   with `if_version`) `{state:"running", at:<now ISO>, run_id:null, step:"सुरुवात", note:""}` and refresh `at` /
-   `run_id` / `step` at every step below (heartbeat).
+4. **No global lock: one session = one run at a time, up to 10 sessions side by side.** Every press on the page fires its own
+   session. What a session owns is the RUN it claimed (§2), never the queue. Make this session's token once:
+   `openssl rand -hex 8` -> WORKER. `meta/worker` is only a note board (`note`); its `state` / `at` / `run_id` are left from
+   the old lock: never read them as a lock, never stop because of them. Every time written = `date -u +%FT%TZ`, never a guess.
 5. Dirs per run, also for a single run: `/tmp/r<run id>/` with `in/`, `work/`, `out/`, `sync/`. Never write scratch
    files into the repo.
 
@@ -53,26 +53,31 @@ REPO = the local clone of this repository (the folder that holds this file). All
   `edit_refused` {run_id, reason}.
 
 ## 2. Queue
-- Order: `file_requests` FIRST (§4.2: a person is waiting on the page to open a file; served again at EVERY heartbeat,
-  between the lead's own steps) -> `gr_requests` (§4.1, only if the page queues any) -> `runs` where `state` in
-  ["queued", "running"], `order_by id asc` (oldest first). A `running` run was interrupted (usage limit, session end):
-  it is resumed first, from its beginning, unless its result is already written.
+- Order: `file_requests` FIRST (§4.2: a person is waiting on the page to open a file; served again between the steps of
+  the run) -> `gr_requests` (§4.1, only if the page queues any) -> ONE run. Several sessions read these queues at once: each
+  request is worked only after its own pinned claim; a conflict = another session has it -> skip.
 - The page already set `dispatched_at` (and the case stage "तपासणी चालू" + activity `run_started`) when it fired this
   task; a queued run with `dispatched_at` null (a failed firing) is taken too.
-- **Several runs queued -> always in parallel.** Only the lock holder (§0.4) works runs; a session that finds the lock
-  held stops at once and never works runs on the side. The lock holder: (1) claims EVERY queued / interrupted run at
-  once (claim below; one pinned update each, or one batch); (2) starts ONE agent per run in the same message (Agent
-  tool, parallel), each doing §3 end-to-end for its run (incl. its own fresh-read check of §3.7, the finish batch and the
-  commit; no further sub-agents); (3) per-run dirs `/tmp/r<run id>/`; OCR with `OMP_THREAD_LIMIT=1 nice -n 15`; (4) odd
-  ids written concurrently: a batch refused for an existing id -> re-query the highest id, renumber, resend (§1);
-  (5) git: on `index.lock` / push refusal wait 20 s and retry up to 3 times; (6) the lead refreshes the heartbeat
-  (`step` e.g. "समांतर: runs 12, 14"), takes each agent's report, re-checks each run row is done / failed, then
-  re-queries (§5). One queued run only -> the lead does it itself.
+- **Which run.** Read `runs` where `state` in ["queued", "running"], `order_by id asc`. beat = the newest of `beat_at`,
+  `step_at`, `started_at`.
+  - live = `running` with a beat less than 2 h old: another session is working it. NEVER touch, resume or restart it.
+  - free = `queued`, or `running` with a beat of 2 h or more (interrupted: usage limit, session end) -> resumed from its
+    beginning, unless its result is already written.
+  - 10 or more live runs -> claim nothing and end (§5 without a re-query): each of those sessions re-reads the queue when
+    its run is finished.
+  - Else claim the oldest free run. The pin failed (another session was faster) -> wait 1-5 s (random), read the list
+    again, take the next free one. No free run -> §5. Never claim a second run before the first is done / failed.
+- **Own run only.** Work it end-to-end yourself (§3); the other sessions do the other runs. Heartbeat: `beat_at` = now at every
+  step and at least every 20 minutes of work. Before every write to the run, and before the finish batch, read it: `worker`
+  is no longer WORKER -> another session took it over: stop working it, write nothing for it, go to §5.
+- **Side by side with other sessions**: odd ids (a batch refused for an existing id -> wait 1-5 s random, re-query the highest
+  id, renumber, resend, up to 10 times); git push refused -> wait 5-30 s random, `git pull --rebase --autostash -q`, push
+  again, up to 10 times; per-run dirs as §0.5; OCR with `OMP_THREAD_LIMIT=1 nice -n 15`.
 - Every run on this page is an audit run (§3): `kind` null / "full" with the case's `work_type` "office". A run with
   `kind` "edit" is not produced by this page: refuse it (run `{state:"done", step:"तयार", summary:<reason>, finished_at,
   edit_result:{summary:<reason>, refused:<reason>, changes:[], files:[], attached:[]}}` with reason "लेखापरीक्षण कक्षात
   सुधारणा 'सुधारणा-चॅट' मधून नवीन काम म्हणून द्यावी, ही विनंती." + activity `edit_refused`).
-- Claim = one pinned `runs` update `{state:"running", started_at:<now> (kept on resume), step:"फाइल्स वाचत आहे",
+- Claim = one pinned `runs` update `{state:"running", worker:WORKER, beat_at:<now>, started_at:<now> (kept on resume), step:"फाइल्स वाचत आहे",
   step_at, last_step}` (+ `dispatched_at:<now>` on resume; the page marks a run stale 3.5 h after it); a pin failing on
   a run that left `queued` -> re-read, skip it when no longer queued / running.
 
@@ -157,8 +162,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - Render page 1 and the summary-table page of the Word file to PNG (`soffice` -> pdf -> pymupdf) and look at them.
    - **Fresh-read check**: re-read, against the page images, every fact, date, amount, name, quantity and document
      reference of every objection, and every provision quote against its LIB page; recompute every amount; check that
-     each checklist item marked त्रुटी has an objection and each objection has its documents. A parallel run's agent does
-     this itself; a single run done by the lead may use one background agent given only the spec text, the page images
+     each checklist item marked त्रुटी has an objection and each objection has its documents. The session may use one background agent given only the spec text, the page images
      and the cited LIB pages. Minimal corrections only, then build + check again.
 8. **status.json** `/tmp/r<run id>/out/status.json` = {"state": "done" | "failed", "summary": <Marathi, ≤ 2000 chars:
    files produced, number of objections, total आक्षेपाधीन / वसूलपात्र amounts (figures from the spec), number of open
@@ -187,7 +191,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
     <docs.json>, "spec": <audit_spec.json>, "files": [{name, version}], "warnings"}, plus the uploaded output files under
     `cases/desk-<id>/files/` (§4.3). `git add cases/desk-<id>/audit cases/desk-<id>/files && git commit -m "audit worker:
     case <id> run <run id>" -- cases/desk-<id>/audit cases/desk-<id>/files && git pull --rebase --autostash -q && git
-    push`. Push refused / pull conflict -> `git pull --rebase -q && git push` twice more; still failing -> the finish
+    push`. Push refused / pull conflict -> again as §2 "Side by side"; still failing -> the finish
     batch goes without the archive fields (§4.3.4), the run stays done (its outputs are on the page), activity
     `run_warning` {run_id, reason: "git push failed"}, and the `meta/worker` note says the commit is not pushed; never
     fail the run for it.
@@ -237,14 +241,12 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - The worker never deletes an asset: eviction (row update first, then the asset delete) belongs to the page alone.
 
 ## 5. End
-- `meta/worker` ← `{state:"idle", at:<now>, run_id:null, step:"", note:<one Marathi line: runs done / failed>}` (pinned).
-- Then re-query once more: `file_requests` pending (or `processing` older than 30 min), `gr_requests` pending (or
-  `processing` older than 2 h) and `runs` where `state` in ["queued", "running"]. Anything found -> set the lock
-  `running` again (pinned to the idle version just written; a conflict = another worker took it -> stop) and continue at
-  §2; only an empty re-query ends the session. (A press in the gap between the last queue read and the idle write fires
-  a session that sees the lock still `running` and stops; this re-check picks that run up.)
-- Usage limit or session end mid-run: the run stays `running`, the lock's `at` goes stale; the next press resumes it
-  first (§2). Set the lock idle first when possible. Nothing half-written: rows are written only in the one finish batch.
+- The run is done / failed -> re-read the queues (§2): `file_requests` pending (or `processing` older than 30 min),
+  `gr_requests` pending (or `processing` older than 2 h), a free run. Anything found -> claim it and go on at §2; only an empty
+  read ends the session. (This also picks up runs whose own session could not start.) A live run of another session is not
+  "found": never wait for it.
+- Usage limit or session end mid-run: the run stays `running`, its beat goes stale; after 2 h any session resumes it.
+  Nothing half-written: rows are written only in the one finish batch.
 - Last: one short Marathi line to the user (runs done / failed, number of objections).
 
 ## 6. Never

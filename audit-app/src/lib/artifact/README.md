@@ -133,6 +133,9 @@ A full run's first successful firing also sets case `stage` `अभ्यास 
 A new edit while a run of the case is still waiting (`queued`, `dispatched_at` null) → 409 `run_waiting` {run_id,
 reason}. Edit run (`kind: 'edit'`, `edit_target`, `edit_message`, `edit_attachments` [case_files ids]).
 
+Up to 10 worker sessions run side by side, one run each (docs/WORKER.md §2). Worker-only fields of a run: `worker` (token of
+the session that claimed it), `beat_at` (heartbeat).
+
 The worker, for each `queued` run (oldest first):
 1. `state: 'running'`, `started_at`, then progress in `step` (Marathi text containing a `RUN_STEPS` key, see
    `../constants.ts`) — keep `last_step` = the last `step` while queued/running and `step_at` = now when `step` changes

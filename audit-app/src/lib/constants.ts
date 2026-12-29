@@ -109,7 +109,8 @@ const AUDIT_STAGE_ALIAS: Record<string, string> = { 'अभ्यास चा�
 export const auditStage = (s: string | null | undefined) => (s && AUDIT_STAGE_ALIAS[s]) || s || 'प्राप्त';
 /** cases.audit (JSON object, AUDIT_CONTRACT.md). */
 export interface AuditInfo {
-  body_type: AuditBodyType; vibhag: string; body_name: string; taluka: string; district: string; fy: string; topics: string[]; upvibhag?: string[];
+  /** Every field may be '' (owner 29.12.2026: nothing compulsory). */
+  body_type: AuditBodyType | ''; vibhag: string; body_name: string; taluka: string; district: string; fy: string; topics: string[]; upvibhag?: string[];
 }
 export const AUDIT_FY_RE = /^\d{4}-\d{2}$/;
 /** Progress texts the worker writes for an office run (runs.step), in order. */

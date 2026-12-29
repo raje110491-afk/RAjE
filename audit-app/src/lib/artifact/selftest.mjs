@@ -589,7 +589,9 @@ await t('कार्यालयीन काम: office task — xlsx/template
     audit: { body_type: 'gp', vibhag: 'x', body_name: ' शिरजगाव ', taluka: 'चांदूर बाजार', district: 'अमरावती', fy: '2024-25', topics: ['वेतन देयके', 'zzz'], extra: 1 } } });
   assert.deepEqual(store.get(`cases/${au.id}`).audit, { body_type: 'gp', vibhag: 'ग्रामविकास', body_name: 'शिरजगाव', taluka: 'चांदूर बाजार', district: 'अमरावती', fy: '2024-25', topics: ['वेतन देयके'], upvibhag: [] });
   assert.equal(store.get(`cases/${au.id}`).desk, 'gp');
-  await rejects(api('/api/cases', { body: { work_type: 'office', audit: { body_type: 'gp', body_name: 'अ', fy: '2024' } } }), 400, 'लेखापरीक्षण प्रकरणाचा तपशील योग्य नाही. कृपया संस्था प्रकार, संस्थेचे नाव व वित्तीय वर्ष (उदा. 2024-25) नमूद करावे, ही विनंती.');
+  await rejects(api('/api/cases', { body: { work_type: 'office', audit: { body_type: 'gp', body_name: 'अ', fy: '2024' } } }), 400, 'लेखापरीक्षण प्रकरणाचा तपशील योग्य नाही. कृपया संस्था प्रकार यादीतून निवडावा व वित्तीय वर्ष 2024-25 असे लिहावे, किंवा ते रिकामे ठेवावे, ही विनंती.');
+  const blank = await api('/api/cases', { body: { subject: 'x', work_type: 'office', audit: { body_type: '', body_name: '', fy: '' } } });
+  assert.deepEqual(store.get(`cases/${blank.id}`).audit, { body_type: '', vibhag: '', body_name: '', taluka: '', district: '', fy: '', topics: [], upvibhag: [] });
   await rejects(api('/api/cases', { body: { work_type: 'office', desk: 'xx' } }), 400, 'विभाग / कार्यासन योग्य नाही. कृपया यादीतील पर्याय निवडावा, ही विनंती.');
   const c2 = await api('/api/cases', { body: { subject: 'फक्त उत्तर', work_type: 'office' } });
   const r2 = await api('/api/run', { body: { case_id: c2.id, instructions: 'एकूण किती?' } });

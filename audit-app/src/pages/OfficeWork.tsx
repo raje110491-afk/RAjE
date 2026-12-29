@@ -46,15 +46,18 @@ const auditOf = (c: Case): AuditInfo | null => (c.audit && typeof c.audit === 'o
 export function auditTitle(a: Pick<AuditInfo, 'body_type' | 'body_name' | 'taluka' | 'district' | 'fy'>): string {
   const type = auditBodyOf(a.body_type)?.label || '';
   const place = [a.taluka ? `ता. ${a.taluka}` : '', a.district ? `जि. ${a.district}` : ''].filter(Boolean).join(', ');
-  return `${a.body_name} ${type}${place ? `, ${place}` : ''} — वित्तीय वर्ष ${a.fy}`;
+  const body = [[a.body_name, type].filter(Boolean).join(' '), place].filter(Boolean).join(', ') || 'लेखापरीक्षण प्रकरण';
+  return a.fy ? `${body} — वित्तीय वर्ष ${a.fy}` : body;
 }
 /** The audit details as the first lines of the run instruction (the worker reads `instructions`; AUDIT_CONTRACT.md). */
 export function auditInstruction(a: AuditInfo, text: string): string {
-  const type = auditBodyOf(a.body_type)?.label || a.body_type;
+  const type = auditBodyOf(a.body_type)?.label || '____';
+  const missing = !a.body_type || !a.body_name || !a.taluka || !a.district || !a.fy;
   return [
-    `लेखापरीक्षण प्रकरण: ${a.vibhag} — ${type}: ${a.body_name}; तालुका: ${a.taluka || '____'}; जिल्हा: ${a.district || '____'}; वित्तीय वर्ष: ${a.fy}`,
+    `लेखापरीक्षण प्रकरण: ${a.vibhag || '____'} — ${type}: ${a.body_name || '____'}; तालुका: ${a.taluka || '____'}; जिल्हा: ${a.district || '____'}; वित्तीय वर्ष: ${a.fy || '____'}`,
     `लेखापरीक्षा विषय: ${a.topics.length ? a.topics.join(', ') : 'सर्व'}`,
     ...(hasUpvibhag(a.body_type) ? [`उपविभाग: ${a.upvibhag?.length ? a.upvibhag.join(', ') : 'सर्व'}`] : []),
+    ...(missing ? ['वरील ____ असलेली माहिती जोडलेल्या कागदपत्रांत स्पष्ट असल्यास तेथून घ्यावी; नसल्यास ____ ठेवावी.'] : []),
     text,
   ].join('\n');
 }
@@ -167,11 +170,7 @@ function NewTask() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const body = auditBodyOf(bodyType);
-    if (!body || !bodyName.trim() || !fy) {
-      toast('कृपया संस्था प्रकार, संस्थेचे नाव व वित्तीय वर्ष नमूद करावे, ही विनंती.', 'err');
-      return;
-    }
-    const audit: AuditInfo = { body_type: body.id, vibhag: body.vibhag, body_name: bodyName.trim(), taluka: taluka.trim(), district: district.trim(), fy, topics, upvibhag: hasUpvibhag(body.id) ? upvibhag : [] };
+    const audit: AuditInfo = { body_type: body?.id ?? '', vibhag: body?.vibhag ?? '', body_name: bodyName.trim(), taluka: taluka.trim(), district: district.trim(), fy, topics, upvibhag: hasUpvibhag(body?.id) ? upvibhag : [] };
     setBusy('फाइल्स तपासत आहे…');
     const problem = await uploadProblem([...docs, ...tpl]);
     if (problem) { toast(problem, 'err'); setBusy(''); return; }
@@ -180,7 +179,7 @@ function NewTask() {
     try {
       const c = await api<Case>('/api/cases', {
         method: 'POST',
-        body: { subject: auditTitle(audit), work_type: OFFICE_WORK_TYPE, desk: body.id, category: body.vibhag, office: audit.body_name, audit },
+        body: { subject: auditTitle(audit), work_type: OFFICE_WORK_TYPE, desk: body?.id, category: body?.vibhag, office: audit.body_name || undefined, audit },
       });
       caseId = c.id;
       await uploadAndRun(c.id, docs, tpl, auditInstruction(audit, instr.trim() || DEFAULT_INSTR), outs, setBusy);
@@ -200,9 +199,10 @@ function NewTask() {
   return (
     <Section title="➕ नवीन लेखापरीक्षण प्रकरण">
       <form className="space-y-4" onSubmit={e => void submit(e)}>
+        <p className="text-sm text-slate-600 dark:text-slate-300">कोणतीही माहिती सक्तीची नाही. रिकामी माहिती कागदपत्रांत स्पष्ट असल्यास तेथून घेतली जाईल.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="संस्था प्रकार">
-            <select className="input" aria-label="संस्था प्रकार" value={bodyType} onChange={e => setBodyType(e.target.value as AuditBodyType | '')} required>
+            <select className="input" aria-label="संस्था प्रकार" value={bodyType} onChange={e => setBodyType(e.target.value as AuditBodyType | '')}>
               <option value="">— निवडावे —</option>
               {AUDIT_VIBHAG.map(v => (
                 <optgroup key={v} label={v}>
@@ -212,7 +212,7 @@ function NewTask() {
             </select>
           </Field>
           <Field label="संस्थेचे नाव">
-            <input className="input" maxLength={200} value={bodyName} onChange={e => setBodyName(e.target.value)} placeholder="उदा. मौजे शिरजगाव" required />
+            <input className="input" maxLength={200} value={bodyName} onChange={e => setBodyName(e.target.value)} placeholder="उदा. मौजे शिरजगाव" />
           </Field>
           <Field label="तालुका">
             <input className="input" maxLength={200} value={taluka} onChange={e => setTaluka(e.target.value)} placeholder="उदा. चांदूर बाजार" />
@@ -222,6 +222,7 @@ function NewTask() {
           </Field>
           <Field label="वित्तीय वर्ष">
             <select className="input" aria-label="वित्तीय वर्ष" value={fy} onChange={e => setFy(e.target.value)}>
+              <option value="">— नमूद नाही —</option>
               {fys.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
           </Field>
@@ -279,7 +280,7 @@ function TaskList() {
       return words.every(w => text.includes(w));
     });
   }, [all, q]);
-  const groups = useMemo(() => [...AUDIT_BODY_TYPES.map(b => ({ id: b.id as string, label: b.label as string })), { id: '', label: 'इतर' }]
+  const groups = useMemo(() => [...AUDIT_BODY_TYPES.map(b => ({ id: b.id as string, label: b.label as string })), { id: '', label: 'संस्था प्रकार नमूद नाही' }]
     .map(g => ({ ...g, rows: found.filter(c => typeOf(c) === g.id) })), [found]);
   const shown = groups.filter(g => g.rows.length && (!type || g.id === type));
   const total = shown.reduce((n, g) => n + g.rows.length, 0);

@@ -91,7 +91,10 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - Audit fields = the case's `audit` object (`body_type` gp / ps / zp / np / npr, `vibhag`, `body_name`, `taluka`,
      `district`, `fy`, `topics` = लेखापरीक्षा विषय, `upvibhag` for zp / ps) — the contract's names win. The run
      `instructions` repeat them in their first lines ("लेखापरीक्षण प्रकरण: …", "लेखापरीक्षा विषय: …", "उपविभाग: …");
-     the rest is the auditor's task. A field missing in both -> "____" in the outputs + warning "पडताळणी अपूर्ण —
+     the rest is the auditor's task. No field is compulsory on the page. A field missing in both ("" / "____") -> taken from the uploaded documents when they
+     state it clearly (the same body, place, year on the documents themselves, never from a file name alone; warning naming the
+     document and page it came from); the `body_type` found this way decides the code of step 3. The documents do not
+     settle it -> "____" in the outputs + warning "पडताळणी अपूर्ण —
      प्रकरण: <field> नमूद नाही".
    - `outputs` ⊆ ["docx", "xlsx", "pdf"] (default ["docx"]; [] = answer only, in the summary); an unknown key -> dropped
      + warning.

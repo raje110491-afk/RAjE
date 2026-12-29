@@ -18,7 +18,7 @@ path is the office-type case of docs/WORKER.md §3, so `tools/desk_publish.py` e
 
 `audit` (new field, plain JSON object):
 `{body_type, vibhag, body_name, taluka, district, fy, topics: []}`. The page checks and cleans it (`api.ts cleanAudit`:
-unknown keys / topics dropped, `vibhag` derived from `body_type`).
+unknown keys / topics dropped, `vibhag` derived from `body_type`). No field is compulsory: "" = not given.
 
 ## Inputs and run
 - Uploaded documents: `case_files` kind `extra_doc`; an optional objection format: kind `template`. The upload picker

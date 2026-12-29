@@ -219,8 +219,9 @@ async function findCrDup(crNo: unknown, crYear: unknown, exceptId: number | null
   return hit.length ? Number(hit[0].id) : null;
 }
 /** लेखापरीक्षण कक्ष: cases.audit (audit-app/AUDIT_CONTRACT.md) — a plain JSON object of known keys, cleaned in place. */
-const BAD_AUDIT = 'लेखापरीक्षण प्रकरणाचा तपशील योग्य नाही. कृपया संस्था प्रकार, संस्थेचे नाव व वित्तीय वर्ष (उदा. 2024-25) नमूद करावे, ही विनंती.';
+const BAD_AUDIT = 'लेखापरीक्षण प्रकरणाचा तपशील योग्य नाही. कृपया संस्था प्रकार यादीतून निवडावा व वित्तीय वर्ष 2024-25 असे लिहावे, किंवा ते रिकामे ठेवावे, ही विनंती.';
 const AUDIT_TEXT_MAX = 200;
+/** No field is compulsory: '' = not given. A value that is given must be valid. */
 function cleanAudit(row: Row) {
   const a = row.audit;
   if (a === null) return;
@@ -229,10 +230,10 @@ function cleanAudit(row: Row) {
   const str = (k: string) => (typeof o[k] === 'string' ? String(o[k]).trim().slice(0, AUDIT_TEXT_MAX) : '');
   const body = AUDIT_BODY_TYPES.find(b => b.id === o.body_type);
   const fy = str('fy');
-  if (!body || !str('body_name') || !AUDIT_FY_RE.test(fy)) bad(BAD_AUDIT);
+  if ((!body && str('body_type')) || (fy && !AUDIT_FY_RE.test(fy))) bad(BAD_AUDIT);
   const topics = Array.isArray(o.topics) ? AUDIT_TOPICS.filter(t => (o.topics as unknown[]).includes(t)) : [];
-  const upvibhag = Array.isArray(o.upvibhag) ? upvibhagFor(body!.id).filter(t => (o.upvibhag as unknown[]).includes(t)) : [];
-  row.audit = { body_type: body!.id, vibhag: body!.vibhag, body_name: str('body_name'), taluka: str('taluka'), district: str('district'), fy, topics, upvibhag };
+  const upvibhag = Array.isArray(o.upvibhag) ? upvibhagFor(body?.id).filter(t => (o.upvibhag as unknown[]).includes(t)) : [];
+  row.audit = { body_type: body?.id ?? '', vibhag: body?.vibhag ?? '', body_name: str('body_name'), taluka: str('taluka'), district: str('district'), fy, topics, upvibhag };
 }
 function checkCaseRow(row: Row) {
   if ('audit' in row) cleanAudit(row);

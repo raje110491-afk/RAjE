@@ -31,7 +31,7 @@ from desk_chunks import CHUNK  # noqa: E402  (same chunk size as desk_chunks.py)
 
 TEXT_MAX = 160
 ASSET_MAX = 19 * 1024 * 1024      # page asset cap is 20 MiB
-PART_CHARS = 15 * 1024 * 1024     # base64 chars per text part
+PART_CHARS = 4_000_000            # base64 chars per text part (a multiple of 4; read_asset returns a text asset up to 4 MiB)
 
 
 def split_b64(path, case_id, kind, partdir, stem=None):

@@ -12,7 +12,7 @@ import ProfileForm from './ProfileForm';
 import CasePicker from './CasePicker';
 import AiAssistant, { aiFabShown } from './AiAssistant';
 import ErrorBoundary from './ErrorBoundary';
-import { FetchBanner, FreeSpaceButton, StorageBanner, StorageMeter, useStorage, type Usage } from './FetchBanner';
+import { FetchBanner, SpaceButton, SpaceDialog, StorageBanner, StorageMeter, useStorage, type Usage } from './FetchBanner';
 
 /** claude.ai artifact build (lib/artifact): no logout (claude.ai sign-in), no Settings, runs whose firing failed. */
 const ARTIFACT = import.meta.env.VITE_BACKEND === 'artifact';
@@ -221,7 +221,7 @@ function MoreMenu({ isOwner, onProfile, onLogout, storage }: { isOwner: boolean;
           {storage && (
             <div className="border-b border-slate-200 px-4 pb-2 pt-1 dark:border-navy-800">
               <StorageMeter u={storage} />
-              {storage.pct >= 60 && <FreeSpaceButton className="btn-ghost mt-1 w-full justify-start" />}
+              <SpaceButton className="btn-ghost mt-1 w-full justify-start" />
             </div>
           )}
           {onProfile && (
@@ -320,7 +320,7 @@ export default function Layout() {
           {storage && (
             <div className="space-y-1 border-t border-slate-200 pt-2 dark:border-navy-800">
               <StorageMeter u={storage} />
-              {storage.pct >= 60 && <FreeSpaceButton className="btn-ghost w-full justify-start" />}
+              <SpaceButton className="btn-ghost w-full justify-start" />
             </div>
           )}
           <div className="pt-1">
@@ -348,6 +348,7 @@ export default function Layout() {
         <main className={`mx-auto w-full max-w-7xl px-4 ${mainPad}`}>
           {ARTIFACT && !nasti && <FetchBanner />}
           {ARTIFACT && !nasti && <StorageBanner u={storage} />}
+          {ARTIFACT && canWrite && <SpaceDialog />}
           {pathname !== '/' && !nasti && <ActiveRunsBar />}
           <RouteBoundary />
         </main>

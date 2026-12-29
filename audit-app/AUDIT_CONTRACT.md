@@ -22,7 +22,7 @@ unknown keys / topics dropped, `vibhag` derived from `body_type`).
 
 ## Inputs and run
 - Uploaded documents: `case_files` kind `extra_doc`; an optional objection format: kind `template`. The upload picker
-  accepts pdf, jpg/jpeg, png, tif/tiff, docx, xlsx (storage as in README: PDF/JPEG/PNG ≤ 19 MiB = one asset, the rest
+  accepts pdf, jpg/jpeg, png, tif/tiff, docx, xlsx (storage as in README: PDF/JPEG/PNG ≤ 32 MiB = one asset, the rest
   base64 parts).
 - Run: `runs` `kind: "full"`, `outputs` ⊆ `["docx", "xlsx", "pdf"]` (default `["docx"]`). `instructions` always start with
   the audit details, so a worker that reads only the run has them:

@@ -7,10 +7,12 @@
 // in the task's AI सुधारणा-चॅट (components/OfficeChat.tsx, 21.11.2026).
 // लेखापरीक्षण कक्ष (audit-app): this page is the app's main flow — an office task = a लेखापरीक्षण प्रकरण (one local body,
 // one financial year); its fields: cases.desk / office / category / subject + cases.audit (audit-app/AUDIT_CONTRACT.md).
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, downloadFile, humanError } from '../lib/api';
-import { newestByName, uploadAndRun } from '../lib/office';
+import { newestByName, uploadAndRun, uploadProblem } from '../lib/office';
+import { getStorageTick, subscribeStorage } from '../lib/artifact/api';
+import { UPLOAD_TOTAL_MB } from '../lib/limits';
 import { sb } from '../lib/supabase';
 import { useData, useLatestRuns } from '../lib/data';
 import { useCanWrite } from '../lib/auth';
@@ -109,6 +111,7 @@ function FilePick({ label, hint, files, onChange, multiple = true }: { label: st
         }}
       />
       <span className="mt-1 block text-sm text-slate-500 dark:text-slate-400">{hint}</span>
+      {files.length > 1 && <span className="mt-1 block text-sm font-semibold">{files.length} फाइल्स — एकूण {fmtBytes(files.reduce((t, f) => t + f.size, 0))}</span>}
       {files.length > 0 && (
         <ul className="mt-2 space-y-1 text-sm">
           {files.map((f, i) => (
@@ -169,6 +172,9 @@ function NewTask() {
       return;
     }
     const audit: AuditInfo = { body_type: body.id, vibhag: body.vibhag, body_name: bodyName.trim(), taluka: taluka.trim(), district: district.trim(), fy, topics, upvibhag: hasUpvibhag(body.id) ? upvibhag : [] };
+    setBusy('फाइल्स तपासत आहे…');
+    const problem = await uploadProblem([...docs, ...tpl]);
+    if (problem) { toast(problem, 'err'); setBusy(''); return; }
     setBusy('प्रकरणाची नोंद करत आहे…');
     let caseId: number | null = null;
     try {
@@ -224,7 +230,7 @@ function NewTask() {
           <TopicPicker value={upvibhag} onChange={setUpvibhag} items={upvibhagFor(bodyType)} legend="उपविभाग (जिल्हा परिषद / पंचायत समिती)" note="काहीही निवडले नाही तर सर्व उपविभागांची तपासणी होईल." />
         )}
         <TopicPicker value={topics} onChange={setTopics} />
-        <FilePick label={UPLOAD_LABEL} hint={`PDF, JPG, PNG, TIF, Word (DOCX), Excel (XLSX) — जास्तीत जास्त ${MAX_FILES}.`} files={docs} onChange={setDocs} />
+        <FilePick label={UPLOAD_LABEL} hint={`PDF, JPG, PNG, TIF, Word (DOCX), Excel (XLSX) — एका वेळी जास्तीत जास्त ${MAX_FILES} फाइल्स, एकूण ${UPLOAD_TOTAL_MB} MB पर्यंत.`} files={docs} onChange={setDocs} />
         <FilePick label="आक्षेपाचा नमुना / साचा (असल्यास)" hint="याच नमुन्यात आक्षेप तयार केले जातील." files={tpl} onChange={setTpl} multiple={false} />
         <Field label="विशेष सूचना (असल्यास)" hint={`${instr.length}/${INSTR_MAX} अक्षरे`}>
           <textarea
@@ -253,47 +259,75 @@ function stateChip(r: Run | undefined) {
   return <Chip tone={runTone(r.state)}>{RUN_STATE_LABEL[r.state] || r.state}</Chip>;
 }
 
+/** Lower case, Devanagari digits as 0-9 ("२०२४-२५" finds 2024-25). */
+const norm = (t: string) => t.normalize('NFC').toLowerCase().replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966));
+const typeOf = (c: Case) => auditBodyOf(auditOf(c)?.body_type || c.desk)?.id ?? '';
+
+/** The cases by type of local body (the five types with their counts, grouped in the list), plus a word search. */
 function TaskList() {
   const { officeCases, loading } = useData();
   const latest = useLatestRuns();
-  const [vibhag, setVibhag] = useState('');
+  const [type, setType] = useState('');
+  const [q, setQ] = useState('');
   const all = useMemo(() => [...officeCases].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)), [officeCases]);
-  const rows = useMemo(() => (vibhag ? all.filter(c => (auditOf(c)?.vibhag || c.category) === vibhag) : all), [all, vibhag]);
+  const found = useMemo(() => {
+    const words = norm(q).split(/\s+/).filter(Boolean);
+    if (!words.length) return all;
+    return all.filter(c => {
+      const a = auditOf(c);
+      const text = norm([c.subject, c.office, a?.body_name, a?.taluka, a?.district, a?.fy, auditBodyOf(a?.body_type || c.desk)?.label, auditStage(c.stage)].filter(Boolean).join(' '));
+      return words.every(w => text.includes(w));
+    });
+  }, [all, q]);
+  const groups = useMemo(() => [...AUDIT_BODY_TYPES.map(b => ({ id: b.id as string, label: b.label as string })), { id: '', label: 'इतर' }]
+    .map(g => ({ ...g, rows: found.filter(c => typeOf(c) === g.id) })), [found]);
+  const shown = groups.filter(g => g.rows.length && (!type || g.id === type));
+  const total = shown.reduce((n, g) => n + g.rows.length, 0);
   return (
-    <Section title={`लेखापरीक्षण प्रकरणे (${rows.length})`}>
-      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="विभाग">
-        {['', ...AUDIT_VIBHAG].map(v => (
-          <button key={v || 'all'} type="button" aria-pressed={vibhag === v} onClick={() => setVibhag(v)}
-            className={`min-h-tap rounded-full border px-3 py-1 text-sm font-semibold ${vibhag === v ? 'border-navy-700 bg-navy-700 text-white dark:bg-navy-600' : 'border-slate-300 dark:border-navy-700'}`}>
-            {v || 'सर्व'}
-          </button>
-        ))}
+    <Section title={`लेखापरीक्षण प्रकरणे (${total})`}>
+      <div className="mb-3 space-y-3">
+        <input id="case-search" type="search" className="input" aria-label="प्रकरण शोधा" placeholder="शोधा: संस्थेचे नाव, तालुका, जिल्हा किंवा वर्ष" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="flex flex-wrap gap-2" role="group" aria-label="स्थानिक संस्था प्रकार">
+          {[{ id: '', label: 'सर्व', n: found.length }, ...groups.filter(g => g.id).map(g => ({ id: g.id, label: g.label, n: g.rows.length }))].map(v => (
+            <button key={v.id || 'all'} type="button" aria-pressed={type === v.id} onClick={() => setType(v.id)}
+              className={`min-h-tap rounded-full border px-3 py-1 text-sm font-semibold ${type === v.id ? 'border-navy-700 bg-navy-700 text-white dark:bg-navy-600' : 'border-slate-300 dark:border-navy-700'}`}>
+              {v.label} ({v.n})
+            </button>
+          ))}
+        </div>
       </div>
-      {loading && !rows.length ? (
+      {loading && !all.length ? (
         <Spinner />
-      ) : !rows.length ? (
+      ) : !all.length ? (
         <Empty icon="🗂️" title="अजून कोणतेही लेखापरीक्षण प्रकरण नाही" hint="'नवीन लेखापरीक्षण प्रकरण' मधून संस्थेचा तपशील व कागदपत्रे देऊन लेखापरीक्षण सुरू करावे." />
+      ) : !total ? (
+        <Empty icon="🔍" title="या निवडीत प्रकरण सापडले नाही">
+          <button type="button" className="btn-ghost" onClick={() => { setQ(''); setType(''); }}>सर्व प्रकरणे दाखवा</button>
+        </Empty>
       ) : (
-        <ul className="divide-y divide-slate-200 dark:divide-navy-800">
-          {rows.map(c => {
-            const r = latest.get(c.id);
-            return (
-              <li key={c.id}>
-                <Link to={`/office/${c.id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 hover:bg-slate-50 dark:hover:bg-navy-800">
-                  <span className="min-w-[14rem] flex-1">
-                    <span className="block break-words font-semibold">{c.subject || `प्रकरण क्र. ${c.id}`}</span>
-                    <span className="block text-sm text-slate-500 dark:text-slate-400">{fmtDateTime(c.created_at)}</span>
-                  </span>
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {auditBodyOf(c.desk) && <Chip tone="navy">{auditBodyOf(c.desk)!.label}</Chip>}
-                    <Chip tone={stageTone(auditStage(c.stage))}>{auditStage(c.stage)}</Chip>
-                    {stateChip(r)}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-5">
+          {shown.map(g => (
+            <section key={g.id || 'other'} aria-label={g.label}>
+              <h3 className="rounded-lg bg-slate-100 px-3 py-2 text-base font-bold dark:bg-navy-800">{g.label} ({g.rows.length})</h3>
+              <ul className="divide-y divide-slate-200 dark:divide-navy-800">
+                {g.rows.map(c => (
+                  <li key={c.id}>
+                    <Link to={`/office/${c.id}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 hover:bg-slate-50 dark:hover:bg-navy-800">
+                      <span className="min-w-[14rem] flex-1">
+                        <span className="block break-words font-semibold">{c.subject || `प्रकरण क्र. ${c.id}`}</span>
+                        <span className="block text-sm text-slate-500 dark:text-slate-400">{fmtDateTime(c.created_at)}</span>
+                      </span>
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <Chip tone={stageTone(auditStage(c.stage))}>{auditStage(c.stage)}</Chip>
+                        {stateChip(latest.get(c.id))}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </Section>
   );
@@ -379,7 +413,9 @@ function AddDocs({ c, hasInputs, working, onChanged }: { c: Case; hasInputs: boo
   const [busy, setBusy] = useState('');
   const a = auditOf(c);
   async function start() {
-    setBusy('फाइल अपलोड करत आहे…');
+    setBusy('फाइल्स तपासत आहे…');
+    const problem = await uploadProblem(docs);
+    if (problem) { toast(problem, 'err'); setBusy(''); return; }
     try {
       await uploadAndRun(c.id, docs, [], a ? auditInstruction(a, DEFAULT_INSTR) : DEFAULT_INSTR, AUDIT_DEFAULT_OUTPUTS, setBusy);
       toast('लेखापरीक्षण सुरू झाले. आक्षेपांची फाइल याच प्रकरणात मिळेल.');
@@ -395,7 +431,7 @@ function AddDocs({ c, hasInputs, working, onChanged }: { c: Case; hasInputs: boo
   return (
     <Section title="📎 कागदपत्रे अपलोड करा">
       <div className="space-y-3">
-        <FilePick label={UPLOAD_LABEL} hint={`PDF, JPG, PNG, TIF, Word (DOCX), Excel (XLSX) — जास्तीत जास्त ${MAX_FILES}.`} files={docs} onChange={setDocs} />
+        <FilePick label={UPLOAD_LABEL} hint={`PDF, JPG, PNG, TIF, Word (DOCX), Excel (XLSX) — एका वेळी जास्तीत जास्त ${MAX_FILES} फाइल्स, एकूण ${UPLOAD_TOTAL_MB} MB पर्यंत.`} files={docs} onChange={setDocs} />
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn-primary" disabled={!!busy || working || (!docs.length && !hasInputs)} onClick={() => void start()}>
             {busy ? <Spinner className="h-4 w-4" /> : <span aria-hidden="true">▶</span>} {docs.length ? 'अपलोड करून लेखापरीक्षण सुरू करा' : 'लेखापरीक्षण पुन्हा सुरू करा'}
@@ -414,6 +450,7 @@ function TaskDetail({ id }: { id: number }) {
   const c = officeCases.find(x => x.id === id);
   const runs = useRuns(id);
   const canWrite = useCanWrite();
+  const storageTick = useSyncExternalStore(subscribeStorage, getStorageTick); // files uploaded / removed
   const [files, setFiles] = useState<CaseFile[] | null>(null);
   const loadFiles = useCallback(async () => {
     const { data } = await sb().from('case_files').select('*').eq('case_id', id).order('created_at', { ascending: false });
@@ -424,7 +461,7 @@ function TaskDetail({ id }: { id: number }) {
   const doneKey = (runs || []).filter(r => r.state === 'done' || r.state === 'failed').map(r => r.id).join(',');
   useEffect(() => {
     void loadFiles();
-  }, [loadFiles, doneKey]);
+  }, [loadFiles, doneKey, storageTick]);
   if (!c) {
     return loading ? <Spinner /> : <Empty icon="🔍" title="हे लेखापरीक्षण प्रकरण सापडले नाही"><Link to="/" className="btn-ghost">प्रकरणांची यादी</Link></Empty>;
   }

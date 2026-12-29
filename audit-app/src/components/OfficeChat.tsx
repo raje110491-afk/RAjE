@@ -3,15 +3,16 @@
 // One message = one office run (POST /api/run, the same as the old form, docs/WORKER.md §3b): the worker starts from
 // the newest result files. The files to change are picked as chips; their names go on the first line of the instruction
 // ("बदल करायच्या फाइल्स: …", lib/office.ts) — nothing new on the server or in the data model.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react';
 import { downloadFile, humanError } from '../lib/api';
+import { getStorageTick, subscribeStorage } from '../lib/artifact/api';
 import { sb } from '../lib/supabase';
 import { useCanWrite } from '../lib/auth';
 import {
   AUDIT_OUTPUT_KEYS, OFFICE_ACCEPT, OFFICE_OUTPUT_LABEL, RUNS_RELOAD_EVENT, runActive, runNeedsFire, type OfficeOutputKey,
 } from '../lib/constants';
 import { fmtBytes, fmtDateTime, runWarningTexts } from '../lib/format';
-import { newestByName, splitTargets, uploadAndRun, withTargets } from '../lib/office';
+import { newestByName, splitTargets, uploadAndRun, uploadProblem, withTargets } from '../lib/office';
 import type { CaseFile, Run } from '../lib/types';
 import { useToast } from './Toast';
 import { RunNotStarted, useRuns } from './RunProgress';
@@ -82,6 +83,7 @@ export default function OfficeChat({ caseId, onChanged }: { caseId: number; onCh
   const toast = useToast();
   const canWrite = useCanWrite();
   const runs = useRuns(caseId);
+  const storageTick = useSyncExternalStore(subscribeStorage, getStorageTick);
   const [files, setFiles] = useState<CaseFile[] | null>(null);
   const [text, setText] = useState('');
   const [docs, setDocs] = useState<File[]>([]);
@@ -95,7 +97,7 @@ export default function OfficeChat({ caseId, onChanged }: { caseId: number; onCh
     setFiles(((data as CaseFile[]) || []).filter(f => f.kind !== 'spec'));
   }, [caseId]);
   const doneKey = (runs || []).filter(r => r.state === 'done' || r.state === 'failed').map(r => r.id).join(',');
-  useEffect(() => { void loadFiles(); }, [loadFiles, doneKey]);
+  useEffect(() => { void loadFiles(); }, [loadFiles, doneKey, storageTick]);
   // oldest first, like a chat
   const turns = useMemo(() => [...(runs || [])].sort((a, b) => (a.created_at < b.created_at ? -1 : 1)), [runs]);
   const latest = turns[turns.length - 1];
@@ -117,6 +119,9 @@ export default function OfficeChat({ caseId, onChanged }: { caseId: number; onCh
       if (!text.trim()) toast('कृपया बदल / पुढील सूचना नमूद करावी, ही विनंती.', 'err');
       return;
     }
+    setBusy('फाइल्स तपासत आहे…');
+    const problem = await uploadProblem(docs);
+    if (problem) { toast(problem, 'err'); setBusy(''); return; }
     try {
       await uploadAndRun(caseId, docs, [], withTargets(text.trim(), targets), outKeys, setBusy);
       toast('संदेश पाठवला — काम सुरू झाले.');

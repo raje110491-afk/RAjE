@@ -430,8 +430,11 @@ async function updateLetter(id: number, b: Row) {
 
 // ---------- files: assets, or base64 text parts ----------
 const ASSET_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
-const DIRECT_MAX = 19 * 1024 * 1024;
-const PART_RAW = 3 * 4_800_000;   // 14.4 MB raw → 19.2 MB of base64 text per part (asset limit 20 MiB)
+const DIRECT_MAX = 32 * 1024 * 1024; // the platform's asset limit; the worker reads such a file in 4 MiB ranges
+const RATE_WAIT_MS = 15_000;
+// 3 MB raw → 4.0 MB of base64 text per part: the worker's read_asset returns a text asset only whole and only up to
+// 4,194,304 bytes (29.12.2026: parts of 19.2 MB could not be read, the run failed).
+const PART_RAW = 3_000_000;
 function magicOk(ext: string, b: Uint8Array): boolean {
   const sw = (sig: number[], at = 0) => sig.every((x, i) => b[at + i] === x);
   const asc = (s: string) => [...s].map(c => c.charCodeAt(0));
@@ -474,7 +477,7 @@ function storedSize(size: number, ctype: string): { bytes: number; files: number
   const n = Math.max(1, Math.ceil(size / PART_RAW));
   return { bytes: Math.ceil(size / 3) * 4, files: n };
 }
-/** Stores a blob: {asset_id} for an accepted type ≤ 19 MiB, else {asset_parts: [ids]} (base64 text/plain parts).
+/** Stores a blob: {asset_id} for an accepted type ≤ 32 MiB, else {asset_parts: [ids]} (base64 text/plain parts).
  *  A refusal throws StorageFail (the platform code kept); parts this call already uploaded are deleted first (no row
  *  points at them). */
 export async function storeBlob(blob: Blob, ctype: string, onProgress?: (pct: number) => void): Promise<{ asset_id: string | null; asset_parts: string[] | null; storage_path: string }> {
@@ -482,16 +485,29 @@ export async function storeBlob(blob: Blob, ctype: string, onProgress?: (pct: nu
   if (!assets) return fail(503, 'storage_unavailable', { reason: NO_ASSETS });
   onProgress?.(1);
   if (ASSET_TYPES.includes(ctype) && blob.size <= DIRECT_MAX) {
-    const r = await assets.upload(blob, { type: ctype }).catch((e: unknown) => { throw asStorageFail(e); });
-    onProgress?.(100);
-    return { asset_id: r.id, asset_parts: null, storage_path: `asset:${r.id}` };
+    const r = await assets.upload(blob, { type: ctype }).catch((e: unknown) => {
+      if ((e as AssetErr | null)?.code === 'too_large') return null; // a lower limit in this view: parts below
+      throw asStorageFail(e);
+    });
+    if (r) {
+      onProgress?.(100);
+      return { asset_id: r.id, asset_parts: null, storage_path: `asset:${r.id}` };
+    }
   }
   const parts: string[] = [];
   const n = Math.max(1, Math.ceil(blob.size / PART_RAW));
   try {
     for (let i = 0; i < n; i++) {
       const text = await b64Of(blob.slice(i * PART_RAW, (i + 1) * PART_RAW));
-      const r = await assets.upload(new Blob([text], { type: 'text/plain' }), { type: 'text/plain' }).catch((e: unknown) => { throw asStorageFail(e); });
+      const part = new Blob([text], { type: 'text/plain' });
+      const put = () => assets.upload(part, { type: 'text/plain' });
+      // a big file is up to 175 parts: one transient refusal gets one more try, not a restart of the whole file
+      const r = await put().catch(async (e: unknown) => {
+        const code = (e as AssetErr | null)?.code;
+        if (code !== 'store_unavailable' && code !== 'rate_limited') throw e;
+        await new Promise(res => setTimeout(res, code === 'rate_limited' ? RATE_WAIT_MS : 2000));
+        return put();
+      }).catch((e: unknown) => { throw asStorageFail(e); });
       parts.push(r.id);
       onProgress?.(Math.round(((i + 1) / n) * 100));
     }
@@ -506,7 +522,7 @@ export async function storeBlob(blob: Blob, ctype: string, onProgress?: (pct: nu
 const FETCH_WAIT_MS = 20 * 60 * 1000;
 const FETCH_SLOW = 'फाइल अजून पानावर आलेली नाही. कृपया थोड्या वेळाने पुन्हा उघडावी, ही विनंती.';
 const FETCH_FAILED = 'फाइल रेपोमधून आणता आली नाही. कृपया मालकांना कळवावे, ही विनंती.';
-const STORAGE_FULL = "पानावरील फाइल-साठा भरला आहे. जुन्या फाइल रेपोमध्ये जतन आहेत; कृपया '🧹 जागा मोकळी करा' दाबावे किंवा थोड्या वेळाने पुन्हा प्रयत्न करावा, ही विनंती.";
+const STORAGE_FULL = "पानावरील फाइल-साठा भरला आहे. कृपया 'जागा रिकामी करा' मधून नको असलेल्या फाइल्स काढून पुन्हा प्रयत्न करावा, ही विनंती.";
 const FREE_TARGET = 0.6;
 
 /** Files being brought back from the repo right now (FetchBanner: useSyncExternalStore). */
@@ -605,6 +621,91 @@ export async function getStorageUsage(): Promise<{ bytes: number; maxBytes: numb
     return null;
   }
 }
+/** Bytes missing on the page for these files, counting what an eviction could free (archived files of cases without an
+ *  active run); 0 = they fit, or the usage is not known. Checked before a multi-file upload starts. */
+export async function artifactShortage(list: File[]): Promise<number> {
+  const assets = await cap('assets');
+  if (!assets || !list.length) return 0;
+  const l = await assets.list().catch(() => null);
+  if (!l) return 0;
+  const need = list.reduce((s, f) => s + storedSize(f.size, UPLOAD_TYPES[(/\.[A-Za-z0-9]{1,8}$/.exec(f.name) || [''])[0].toLowerCase()] || '').bytes, 0);
+  const free = l.usage.maxBytes - l.usage.bytes;
+  if (need <= free) return 0;
+  const size = new Map(l.assets.map(a => [a.id, a.sizeBytes]));
+  const [runs, rows] = await Promise.all([listRows('runs'), listRows('case_files')]);
+  const busy = new Set(runs.filter(r => r.state === 'queued' || r.state === 'running').map(r => Number(r.case_id)));
+  const evictable = rows.filter(r => r.repo_sha256 && !busy.has(Number(r.case_id))).reduce((s, r) => {
+    const p = pointer(r);
+    return s + (p ? (p.parts || [p.id!]).reduce((t, id) => t + (size.get(id) ?? 0), 0) : 0);
+  }, 0);
+  return Math.max(0, need - free - evictable);
+}
+type AssetStore = NonNullable<Awaited<ReturnType<typeof cap<'assets'>>>>;
+/** Deletes assets no row points at any more. not_uploader / transient: the asset stays (an orphan) and is not counted. */
+async function dropAssets(assets: AssetStore, ids: string[], size: Map<string, number>) {
+  let freed = 0, gone = 0;
+  for (const id of ids) {
+    const d = await assets.delete(id).catch(() => null);
+    if (d?.deleted) { freed += size.get(id) ?? 0; gone++; }
+  }
+  return { freed, gone };
+}
+const repoPath = (r: Row): string => (!r.repo_sha256 ? '' : typeof r.repo_path === 'string' && r.repo_path ? r.repo_path
+  : Array.isArray(r.repo_parts) && r.repo_parts.length ? String(r.repo_parts[0]) : '');
+
+/** One file stored on the page, for the "जागा रिकामी करा" dialog. `archived` = a copy stays in the repo. */
+export interface StoredFile { id: number; case_id: number; case_title: string; name: string; version: number; output: boolean; bytes: number; archived: boolean; busy: boolean }
+async function storedFiles(): Promise<StoredFile[]> {
+  const assets = await cap('assets');
+  if (!assets) return fail(503, 'storage_unavailable', { reason: NO_ASSETS });
+  const listed = await assets.list().catch((e: unknown) => { throw asStorageFail(e); });
+  const size = new Map(listed.assets.map(a => [a.id, a.sizeBytes]));
+  const [rows, cases, runs] = await Promise.all([listRows('case_files'), listRows('cases'), listRows('runs')]);
+  const title = new Map(cases.map(c => [Number(c.id), String(c.subject || '')]));
+  const busy = new Set(runs.filter(r => r.state === 'queued' || r.state === 'running').map(r => Number(r.case_id)));
+  return rows.flatMap(r => {
+    const p = pointer(r);
+    if (!p) return [];
+    const cid = Number(r.case_id);
+    return [{ id: Number(r.id), case_id: cid, case_title: title.get(cid) || `प्रकरण क्र. ${cid}`, name: String(r.original_name || ''), version: Number(r.version) || 1,
+      output: r.kind === 'office_output', bytes: (p.parts || [p.id!]).reduce((s, id) => s + (size.get(id) ?? 0), 0), archived: !!repoPath(r), busy: busy.has(cid) }];
+  }).sort((a, b) => b.bytes - a.bytes);
+}
+export interface Removed { freed_bytes: number; removed: number; skipped_busy: number; incomplete: number }
+/** Removes the files the viewer picked and confirmed. An archived file is evicted (it stays in the repo and comes back
+ *  when opened); any other file is gone for good: its row is deleted first, then its assets. Files of a case with a
+ *  queued / running run are skipped. `incomplete` = files some of whose assets the platform did not delete. */
+async function removeFiles(ids: unknown): Promise<Removed> {
+  const want = Array.isArray(ids) ? [...new Set(ids.map(Number))].filter(n => Number.isInteger(n) && n > 0) : [];
+  if (!want.length) bad('ids required');
+  const assets = await cap('assets');
+  if (!assets) return fail(503, 'storage_unavailable', { reason: NO_ASSETS });
+  const listed = await assets.list().catch((e: unknown) => { throw asStorageFail(e); });
+  const size = new Map(listed.assets.map(a => [a.id, a.sizeBytes]));
+  const db = await needDb();
+  const out: Removed = { freed_bytes: 0, removed: 0, skipped_busy: 0, incomplete: 0 };
+  try {
+    for (const id of want) {
+      const r = await getRow('case_files', id);
+      const p = r && pointer(r);
+      if (!r || !p) continue;
+      if ((await listRows('runs')).some(x => Number(x.case_id) === Number(r.case_id) && (x.state === 'queued' || x.state === 'running'))) { out.skipped_busy++; continue; }
+      const repo = repoPath(r);
+      const ref = db.doc(`case_files/${id}`);
+      if (repo) await ref.update({ asset_id: null, asset_parts: null, storage_path: `repo:${repo}`, evicted_at: nowIso() });
+      else await ref.delete();
+      const list = p.parts || [p.id!];
+      const { freed, gone } = await dropAssets(assets, list, size);
+      out.freed_bytes += freed;
+      out.removed++;
+      if (gone < list.length) out.incomplete++;
+      await log(r.case_id, repo ? 'file_evicted' : 'file_deleted', { file_id: id, bytes: freed, ...(repo ? {} : { kind: r.kind, name: r.original_name, version: r.version }) });
+    }
+  } finally {
+    bumpStorage();
+  }
+  return out;
+}
 export interface Freed { freed_bytes: number; evicted: number; skipped_busy: number; usage: Awaited<ReturnType<typeof getStorageUsage>> }
 let freeing: Promise<Freed> | null = null;
 /** Only from a deliberate user action (the "जागा मोकळी करा" button, or an upload refused for quota) — never on load.
@@ -644,11 +745,7 @@ async function freeSpaceRun({ needBytes, needFiles = 1, targetRatio = FREE_TARGE
       if (!r || !r.repo_sha256 || !p || !repo) continue;
       const ids = p.parts || [p.id!];
       await db.doc(`case_files/${r.id}`).update({ asset_id: null, asset_parts: null, storage_path: `repo:${repo}`, evicted_at: nowIso() });
-      let freed = 0, gone = 0;
-      for (const id of ids) {
-        const d = await assets.delete(id).catch(() => null); // not_uploader / transient: the asset stays (an orphan)
-        if (d?.deleted) { freed += size.get(id) ?? 0; gone++; }
-      }
+      const { freed, gone } = await dropAssets(assets, ids, size);
       bytes -= freed;
       files -= gone;
       out.freed_bytes += freed;
@@ -659,13 +756,21 @@ async function freeSpaceRun({ needBytes, needFiles = 1, targetRatio = FREE_TARGE
   out.usage = await getStorageUsage();
   return out;
 }
+async function partsChunks(ids: string[]): Promise<Uint8Array[]> {
+  const chunks: Uint8Array[] = new Array(ids.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(4, ids.length) }, async () => {
+    while (next < ids.length) {
+      const i = next++;
+      const r = await fetch(`/_blob/${ids[i]}`);
+      if (!r.ok) throw new ApiError(r.status, `sign ${r.status}`);
+      chunks[i] = bytesOfB64(await r.text());
+    }
+  }));
+  return chunks;
+}
 async function partsBytes(ids: string[]): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  for (const id of ids) {
-    const r = await fetch(`/_blob/${id}`);
-    if (!r.ok) throw new ApiError(r.status, `sign ${r.status}`);
-    chunks.push(bytesOfB64(await r.text()));
-  }
+  const chunks = await partsChunks(ids);
   const out = new Uint8Array(chunks.reduce((s, c) => s + c.length, 0));
   let at = 0;
   for (const c of chunks) { out.set(c, at); at += c.length; }
@@ -685,7 +790,7 @@ async function partsUrl(key: string, parts: string[], type: string): Promise<str
   const ref = parts.join(',');
   const cur = objectUrls.get(key);
   if (cur && cur.ref === ref) return cur.url;
-  const url = URL.createObjectURL(new Blob([await partsBytes(parts)], { type }));
+  const url = URL.createObjectURL(new Blob((await partsChunks(parts)) as BlobPart[], { type }));
   if (cur) URL.revokeObjectURL(cur.url);
   objectUrls.set(key, { url, ref });
   return url;
@@ -765,7 +870,7 @@ async function artifactFileBytesRaw(id: number): Promise<{ data: ArrayBuffer; na
     const name = String(f.original_name || `file-${id}`);
     const p = pointer(f);
     if (!p) throw new ApiError(404, 'sign 404');
-    if (p.parts) { const b = await partsBytes(p.parts); return { data: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, name }; }
+    if (p.parts) return { data: (await partsBytes(p.parts)).buffer as ArrayBuffer, name };
     const r = await fetch(`/_blob/${p.id}`);
     if (!r.ok) throw new ApiError(r.status, `sign ${r.status}`);
     return { data: await r.arrayBuffer(), name };
@@ -948,6 +1053,8 @@ export async function artifactApi<T>(path: string, opt: { method?: string; body?
     if (p === '/api/gr/request' && M === 'POST') return grRequestApi(b);
     if (p === '/api/gr/requests' && M === 'GET') return grRequests();
     if (p === '/api/storage' && M === 'GET') return getStorageUsage();
+    if (p === '/api/storage/files' && M === 'GET') return storedFiles();
+    if (p === '/api/storage/remove' && M === 'POST') return removeFiles((opt.body as Row | undefined)?.ids);
     if (p === '/api/storage/free' && M === 'POST') return freeSpace({ targetRatio: FREE_TARGET });
     if (p === '/api/public-config') return { configured: true, supabase_url: 'artifact:', supabase_anon_key: 'artifact' };
     if (p === '/api/setup') return M === 'GET' ? { configured: true } : bad('already configured', 409);

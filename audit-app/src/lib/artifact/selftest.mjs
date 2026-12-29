@@ -113,11 +113,13 @@ let saveReject = null;
 const who = { id: 'u-owner', name: 'Owner', email: 'owner@example.org', isOwner: true, canWrite: true };
 let assetMax = 1e12;                 // fake asset quota (bytes)
 const assetDeletes = [];
+const uploadRejects = [];           // rejections for the next asset uploads
 const usedBytes = () => [...blobs.values()].reduce((a, b) => a + b.bytes.length, 0);
 const caps = {
   db: { doc: docRef, collection: collRef },
   assets: {
     upload: async (blob, o) => {
+      if (uploadRejects.length) throw uploadRejects.shift();
       if (usedBytes() + blob.size > assetMax) throw { code: 'quota_or_state', message: 'quota' };
       const id = (++assetN).toString(16).padStart(32, '0'); blobs.set(id, { bytes: new Uint8Array(await blob.arrayBuffer()), type: o?.type || blob.type, at: new Date().toISOString() }); return { id, url: `/_blob/${id}`, sizeBytes: blob.size, contentType: o?.type };
     },
@@ -217,7 +219,7 @@ await t('stage update through sb() logs stage_changed (touch_case)', async () =>
   assert.deepEqual(a.data[0].detail, { from: 'प्राप्त', to: 'मसुदा तयार' });
 });
 
-await t('upload: pdf as one asset; docx and >19 MiB as base64 parts; bytes round-trip', async () => {
+await t('upload: pdf as one asset; docx as base64 parts; bytes round-trip', async () => {
   const pdf = new Uint8Array([...Buffer.from('%PDF-1.7\n'), ...new Uint8Array(500).fill(7)]);
   const f = await uploadFile(caseId, 'proposal', new File([pdf], 'प्रस्ताव.pdf', { type: 'application/pdf' }));
   const row = store.get(`case_files/${f.id}`);
@@ -231,8 +233,9 @@ await t('upload: pdf as one asset; docx and >19 MiB as base64 parts; bytes round
   const big = new Uint8Array(15_000_000); big.set([0x50, 0x4B, 0x03, 0x04]); for (let i = 4; i < big.length; i += 9973) big[i] = i & 255;
   const d = await uploadFile(caseId, 'extra_doc', new File([big], 'a.docx'));
   const drow = store.get(`case_files/${d.id}`);
-  assert.equal(drow.asset_parts.length, 2);
-  assert.equal(drow.storage_path, 'asset-parts:2');
+  assert.equal(drow.asset_parts.length, 5);
+  assert.ok(drow.asset_parts.every(id => blobs.get(id).bytes.length <= 4_194_304), 'every text part readable by the worker');
+  assert.equal(drow.storage_path, 'asset-parts:5');
   const back = new Uint8Array((await fileBytes(d.id)).data);
   assert.equal(back.length, big.length);
   assert.ok(Buffer.from(back).equals(Buffer.from(big)));
@@ -697,15 +700,53 @@ await t('archive: upload refused for quota frees the biggest archived file first
   assert.equal(onPage(), 2);
   assert.ok(store.get(`case_files/${z.id}`).storage_path.startsWith('repo:'), 'biggest first');
   for (const v of store.values()) if (v && v.repo_sha256 && v.asset_id) { store.set(`case_files/${v.id}`, { ...v, repo_sha256: null }); } // nothing evictable below
-  // no archived file left on the page: a big docx (2 parts) fails on its 2nd part -> 507, the 1st part deleted
-  assetMax = usedBytes() + 19_300_000; // part 1 (19.2 MB of base64) fits, part 2 does not
+  // no archived file left on the page: a big docx (5 parts) fails on its 2nd part -> 507, the 1st part deleted
+  assetMax = usedBytes() + 4_100_000; // part 1 (4.0 MB of base64) fits, part 2 does not
   const big = new Uint8Array(15_000_000); big.set([0x50, 0x4B, 0x03, 0x04]);
   const before = new Set(blobs.keys()), d0 = assetDeletes.length;
   const e = await rejects(uploadFile(caseId, 'extra_doc', new File([big], 'मोठी.docx')), 507, 'storage_full');
-  assert.match(humanError(e, false), /जागा मोकळी करा/);
+  assert.match(humanError(e, false), /जागा रिकामी करा/);
   assert.deepEqual([...blobs.keys()].filter(k => !before.has(k)), []);
   assert.equal(assetDeletes.slice(d0).filter(id => !before.has(id)).length, 1); // its own part 1
   assetMax = 1e12;
+});
+
+await t('big upload: one transient refusal of a part is tried again; a second one fails and leaves no parts', async () => {
+  const big = new Uint8Array(15_000_000); big.set([0x50, 0x4B, 0x03, 0x04]);
+  uploadRejects.push({ code: 'store_unavailable', message: 'x' });
+  const f = await uploadFile(caseId, 'extra_doc', new File([big], 'पुन्हा.docx'));
+  assert.equal(store.get(`case_files/${f.id}`).asset_parts.length, 5);
+  const { data } = await fileBytes(f.id);
+  assert.equal(Buffer.compare(Buffer.from(data), Buffer.from(big)), 0);
+  const n0 = blobs.size;
+  uploadRejects.push({ code: 'store_unavailable' }, { code: 'store_unavailable' });
+  assert.ok(await uploadFile(caseId, 'extra_doc', new File([big], 'पुन्हा2.docx')).catch(e => e) instanceof Error);
+  assert.equal(blobs.size, n0);
+  const over = new File([pdfOf(1)], 'x.pdf'); Object.defineProperty(over, 'size', { value: 500 * 1024 * 1024 + 1 });
+  assert.equal((await uploadFile(caseId, 'extra_doc', over).catch(e => e)).status, 413);
+});
+
+await t('जागा रिकामी करा: list, confirmed removal — unarchived gone for good, archived evicted, busy case kept', async () => {
+  const gone = await uploadFile(caseId, 'extra_doc', new File([pdfOf(3000)], 'काढा.pdf'));
+  const kept = await uploadFile(caseId, 'extra_doc', new File([pdfOf(3000)], 'ठेवा.pdf'));
+  const arch = await uploadFile(caseId, 'extra_doc', new File([pdfOf(3000)], 'रेपो.pdf'));
+  const busy = await uploadFile(4, 'extra_doc', new File([pdfOf(3000)], 'चालू2.pdf'));
+  archive(arch.id);
+  store.set('runs/9001', { id: 9001, case_id: 4, state: 'running', created_at: new Date().toISOString() });
+  const list = await api('/api/storage/files');
+  const by = id => list.find(f => f.id === id);
+  assert.deepEqual([by(gone.id).bytes, by(gone.id).archived, by(gone.id).busy, by(arch.id).archived, by(busy.id).busy], [3009, false, false, true, true]);
+  assert.ok(list.every((f, i) => !i || list[i - 1].bytes >= f.bytes));
+  const ref = store.get(`case_files/${gone.id}`).asset_id, u0 = usedBytes();
+  const r = await api('/api/storage/remove', { method: 'POST', body: { ids: [gone.id, arch.id, busy.id] } });
+  assert.deepEqual(r, { freed_bytes: 6018, removed: 2, skipped_busy: 1, incomplete: 0 });
+  assert.equal(u0 - usedBytes(), 6018);
+  assert.ok(!store.has(`case_files/${gone.id}`) && !blobs.has(ref));
+  assert.ok(store.get(`case_files/${arch.id}`).storage_path.startsWith('repo:'));
+  assert.ok(store.get(`case_files/${kept.id}`).asset_id && store.get(`case_files/${busy.id}`).asset_id);
+  assert.equal([...store.values()].filter(v => v?.action === 'file_deleted' && v.detail.file_id === gone.id && v.detail.name === 'काढा.pdf').length, 1);
+  await rejects(api('/api/storage/remove', { method: 'POST', body: {} }), 400, 'ids required');
+  store.get('runs/9001').state = 'done';
 });
 
 await t('GR: a done request whose file is gone is re-opened as pending', async () => {

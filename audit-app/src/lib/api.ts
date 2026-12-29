@@ -2,7 +2,7 @@
 import { hasSupabase, sb } from './supabase';
 import type { InputKind } from './constants';
 import type { Me, Profile } from './types';
-import { artifactApi, artifactDownload, artifactFileBytes, artifactFileUrl, artifactUpload } from './artifact/api';
+import { artifactApi, artifactDownload, artifactFileBytes, artifactFileUrl, artifactShortage, artifactUpload } from './artifact/api';
 import { OWNER_DISPATCH_TEXT, RUN_START_FAIL_TEXT, TECH_TROUBLE_TEXT, DEV_WORDS, looksMarathi, ownerDetail, viewerOwner } from './format';
 import { UPLOAD_MAX_MB } from './limits';
 
@@ -222,6 +222,9 @@ export async function uploadFile(caseId: number, kind: InputKind | 'gr' | 'templ
     x.send(file);
   });
 }
+
+/** Bytes missing on the page for these files (artifact build; 0 = they fit). */
+export const uploadShortage = (files: File[]) => (ARTIFACT ? artifactShortage(files) : Promise.resolve(0));
 
 export const fileUrl = (id: number, download = false) =>
   ARTIFACT ? artifactFileUrl(id) : api<{ url: string; name: string }>(`/api/files/${id}${download ? '?download=1' : ''}`);

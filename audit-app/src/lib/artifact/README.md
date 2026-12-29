@@ -63,12 +63,13 @@ under `meta/` for ids (`meta` is owner-only).
 ## File storage (case_files rows and gr_files)
 
 * `storage_path: "asset:<id>"`, `asset_id: <id>` — one artifact asset, for `application/pdf`, `image/jpeg`,
-  `image/png` up to 19 MiB. Read at `"/_blob/" + id`.
+  `image/png` up to 32 MiB (the worker reads it in 4 MiB ranges). Read at `"/_blob/" + id`.
 * `storage_path: "asset-parts:<n>"`, `asset_parts: [<id>, …]`, `asset_id: null` — anything else (Word `.doc/.docx`,
-  `.tif`, `spec.json`, PDFs over 19 MiB): the raw bytes cut into 14,400,000-byte pieces, each piece base64-encoded on
+  `.tif`, `spec.json`, PDFs over 32 MiB): the raw bytes cut into 3,000,000-byte pieces (4 MB of text, the most the worker can read; rows before
+  29.12.2026 have 14,400,000-byte pieces, which the page reads but the worker cannot), each piece base64-encoded on
   its own and uploaded as a `text/plain` asset. Bytes = concat(base64decode(part) for part in order).
 * also `content_type`, `size_bytes`. `original_name` is the name the user sees and downloads (§4.16, never renamed).
-* Upload limit on the page: 100 MB per file (`src/lib/limits.ts`, owner 23.11.2026); a 100 MB file = 7 parts. The
+* Upload limit on the page: 500 MB per file and 500 MB per upload, all files together (`src/lib/limits.ts`, owner 29.12.2026); a 500 MB file = 175 parts (667 MB stored). The
   Supabase build keeps 50 MB (bucket `file_size_limit`, cloudflare/worker.js).
 
 ## Archive (owner, 10.12.2026: the repo keeps the files, the page's assets are a short cache)
@@ -79,7 +80,7 @@ under `meta/` for ids (`meta` is owner-only).
   null when split), `repo_parts` ([part paths] or null), `repo_sha256` (hex of the whole file), `repo_size`, `archived_at`.
 * Row states: on the page = `asset_id` or `asset_parts` set; in the repo only (evicted) = no pointer and
   `storage_path: "repo:<repo_path | repo_parts[0]>"`, `evicted_at`.
-* Evict — PAGE only, in a deliberate user action (the sidebar / banner button "🧹 जागा मोकळी करा", or an upload refused
+* Evict — PAGE only, in a deliberate user action (`POST /api/storage/free`, or an upload refused
   for quota), never on load; the worker never deletes assets. Only rows with `repo_sha256`; rows of a case with a
   `queued` / `running` run are skipped; biggest stored files first (files brought back in the last 24 h last, ties oldest first; owner 11.12.2026); until usage ≤ 60 % of bytes and files (or,
   for an upload, until the file fits). Per row: field update FIRST `{asset_id: null, asset_parts: null, storage_path:
@@ -105,7 +106,7 @@ with `original_name: "spec.json"`) use the same fields; the edit chat needs the 
   listed with proposals.
 * Inputs = `case_files` of kind `extra_doc` (source documents) and `template` (the format / sample to fill). Upload
   types: pdf, doc, docx, xls, xlsx, csv, ppt, pptx, txt, jpg / jpeg, png, tif / tiff (stored as above: PDF / jpeg / png
-  ≤ 19 MiB one asset, the rest base64 parts).
+  ≤ 32 MiB one asset, the rest base64 parts).
 * Run = `runs` doc `kind: "full"`, `instructions` (always), `outputs` ⊆ `["xlsx", "docx", "pptx", "pdf"]` (labels
   Excel / Word / PPT / PDF; `[]` = answer only, in `summary`). A later run on the same task takes the newest
   `office_output` rows as inputs too (correction / continuation).
@@ -162,6 +163,9 @@ page's share menu); setup; stuck-run sweep; monthly budget / settings gates; `/a
 * `/api/search?q=` with no search term → `[]` (no index needed).
 * `GET /api/storage` → `{bytes, maxBytes, files, maxFiles, pct}` of the page's asset store, or `null` (no `assets` in this
   view: a read-only viewer).
+* `GET /api/storage/files` → files stored on the page, biggest first; `POST /api/storage/remove` {ids} → the "जागा रिकामी करा"
+  dialog's confirmed removal: an archived file is evicted (above); any other file is deleted for good (row, then assets, then
+  `activity` `file_deleted {file_id, bytes, kind, name, version}`); files of a case with an active run are skipped.
 * `POST /api/storage/free` {} → `{freed_bytes, evicted, skipped_busy, usage}` (eviction above, target 60 %).
 * `POST /api/gr/request`, opening an unstored GR: a `done` request is re-opened as `pending` (the file is checked first).
 

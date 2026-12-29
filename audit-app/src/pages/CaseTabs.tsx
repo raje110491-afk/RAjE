@@ -867,6 +867,7 @@ export function activityText(x: Activity, isOwner = false): string {
   const run = isOwner && d.run_id != null ? `प्रक्रिया क्र. ${textOf(d.run_id)}` : '';
   switch (x.action) {
     case 'stage_changed': return `${textOf(d.from)} → ${textOf(d.to)}`;
+    case 'file_deleted':
     case 'file_uploaded': return `${FILE_KIND_LABEL[String(d.kind)] || textOf(d.kind)}: ${textOf(d.name)} (आवृत्ती ${textOf(d.version)})`;
     case 'run_started': return [run, d.outputs_dropped ? (isOwner ? 'मसुदे-निवड लागू झाली नाही (migration 0008 बाकी)' : 'मसुदे-निवड लागू झाली नाही') : draftsText(d.outputs) && `मसुदे: ${draftsText(d.outputs)}`, d.instructions ? `सूचना: ${textOf(d.instructions)}` : ''].filter(Boolean).join(' • ');
     case 'run_done': {

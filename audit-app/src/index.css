@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100 font-sans antialiased; font-size: 17px; line-height: 1.6; }
+  h1, h2, h3 { @apply font-head; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-saffron-500; }
+}
+@layer components {
+  .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm dark:border-navy-800 dark:bg-navy-900; }
+  .input { @apply min-h-tap w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-300 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-100 dark:focus:ring-navy-600; }
+  .label { @apply mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300; }
+  .btn { @apply inline-flex min-h-tap items-center justify-center gap-2 rounded-lg px-4 py-2 text-base font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-navy-700 text-white hover:bg-navy-800 dark:bg-navy-500 dark:hover:bg-navy-400; }
+  .btn-accent { @apply btn bg-saffron-500 text-navy-950 hover:bg-saffron-400; }
+  .btn-ghost { @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100 dark:hover:bg-navy-800; }
+  .btn-danger { @apply btn bg-red-700 text-white hover:bg-red-800; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold; }
+  .th { @apply px-3 py-2 text-left text-sm font-semibold text-slate-600 dark:text-slate-300; }
+  .td { @apply px-3 py-2 align-top; }
+  .skeleton { @apply animate-pulse rounded bg-slate-200 dark:bg-navy-800; }
+}
+.docx-host { overflow-x: auto; }
+.docx-host .docx-wrapper { background: transparent !important; padding: 8px 0 !important; }
+.docx-host .docx-wrapper > section.docx { box-shadow: 0 1px 4px rgb(0 0 0 / .15); margin-bottom: 16px !important; }
+/* owner 13.11.2026 ("Word file cha sudha background dark krta aala pahije"): in dark mode the Word PREVIEW pages are dark
+   too. Display only — the stored / downloaded .docx stays white with black text. Yellow highlights keep their colour
+   (text on them turns dark); table shading and the letterhead logo are left as in the file. */
+.dark .docx-host .docx-wrapper > section.docx { background: #0f1b33 !important; box-shadow: 0 1px 4px rgb(0 0 0 / .5); }
+.dark .docx-host section.docx, .dark .docx-host section.docx * { color: #e2e8f0 !important; border-color: #64748b !important; }
+.dark .docx-host section.docx td, .dark .docx-host section.docx th { background-color: transparent !important; }
+.dark .docx-host section.docx img { background: #f8fafc; border-radius: 4px; }   /* the black state emblem stays visible */
+.dark .docx-host section.docx [style*="background-color: yellow"],
+.dark .docx-host section.docx [style*="background-color: #FFFF00"],
+.dark .docx-host section.docx [style*="background-color:yellow"] { color: #111827 !important; }
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .card { box-shadow: none !important; border-color: #999 !important; break-inside: avoid; background: #fff !important; color: #000 !important; }
+  @page { size: A4; margin: 14mm; }
+}
+
+/* moving stripes on an active run's progress bar */
+.progress-stripes {
+  background-image: linear-gradient(45deg, rgba(255,255,255,.28) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.28) 50%, rgba(255,255,255,.28) 75%, transparent 75%, transparent);
+  background-size: 1rem 1rem;
+  animation: progress-move 1s linear infinite;
+}
+@keyframes progress-move { from { background-position: 1rem 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .progress-stripes { animation: none; } }
+
+/* U10 (audit 05.11.2026): the attention animations below run 3 times, then stop (they ran for ever — battery, distraction);
+   the progress stripes and spinners of a running process stay (they show live work). Reduced motion: none at all. */
+/* सुधारणा-चॅट: eye-catching panel and call-to-action (owner 04.11.2026: "अट्रॅक्टिव … ब्लिंग करणारा … ध्यानात येत नाही") */
+.edit-panel { border: 2px solid #f59e0b; animation: edit-glow 2.2s ease-in-out 3; }
+.edit-panel.seen { animation: none; box-shadow: 0 0 0 1px rgba(245, 158, 11, .35); }
+@keyframes edit-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, .55), 0 4px 14px rgba(15, 23, 42, .08); }
+  50%      { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0), 0 4px 22px rgba(245, 158, 11, .35); }
+}
+.edit-head { background: linear-gradient(100deg, #1e3a8a 0%, #4338ca 45%, #b45309 100%); color: #fff; } /* U5: amber end #f59e0b was ~2:1 under the white text */
+.edit-cta { background: linear-gradient(100deg, #1e40af, #2563eb); color: #fff; box-shadow: 0 2px 8px rgba(37, 99, 235, .35); animation: cta-blue-pulse 1.6s ease-in-out 3; }
+@keyframes cta-blue-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(37, 99, 235, .55); } 50% { transform: scale(1.04); box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); } }
+.edit-cta:hover { filter: brightness(1.05); }
+@keyframes cta-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(249, 115, 22, .55); } 50% { transform: scale(1.04); box-shadow: 0 0 0 7px rgba(249, 115, 22, 0); } }
+.blink-dot { display: inline-block; width: .55rem; height: .55rem; border-radius: 9999px; background: #fff; animation: blink 1s steps(2, start) 3; }
+.blink-badge { animation: blink 1.1s steps(2, start) 3; }
+@keyframes blink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .edit-panel, .edit-cta, .blink-dot, .blink-badge { animation: none; } }
+/* AI सहाय्यक floating button */
+.ai-fab { background: linear-gradient(100deg, #4338ca, #c2410c); /* U5: #f97316 end was ~2.8:1 under the white label */ box-shadow: 0 6px 20px rgba(67, 56, 202, .35); animation: cta-pulse 2s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .ai-fab { animation: none; } }
+/* while the floating AI button is shown (AiAssistant toggles body.ai-fab-on), toasts move above it so neither covers the
+   other (phone: button bottom 4.25rem + 3.5rem high; desktop: bottom 1.5rem + 4rem high). Toast.tsx has no class of its
+   own, so its stack is matched by its fixed live region. */
+body.ai-fab-on .toast-stack,
+body.ai-fab-on div.fixed[aria-live="polite"] { bottom: calc(8.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  body.ai-fab-on .toast-stack,
+  body.ai-fab-on div.fixed[aria-live="polite"] { bottom: 6.5rem; }
+}
+/* the phone slim bar on /nasti: the running-process dot */
+.run-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 9999px; background: #2563eb; box-shadow: 0 0 0 0 rgba(37, 99, 235, .6); animation: run-dot 1.6s ease-out 3; }
+@keyframes run-dot { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .6); } 100% { box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); } }
+@media (prefers-reduced-motion: reduce) { .run-dot { animation: none; } }
+/* U3 (audit 05.11.2026): grey helper text that has no dark shade of its own was 3.5:1 on the dark cards → slate-400 (≥ 6:1) */
+.dark .text-slate-500:not([class*="dark:text-"]) { color: #94a3b8; }

@@ -1,488 +1,356 @@
 #!/usr/bin/env python3
-"""build_audit_objections.py SPEC.json OUT.docx [--marathi-digits] — the Word file of audit objections (लेखापरीक्षा
-आक्षेप) of the लेखापरीक्षण कक्ष page (docs/WORKER.md, binding method tools/work_rules/audit.md).
+"""build_audit_objections.py SPEC.json OUT.docx — the Word file of audit objections (लेखापरीक्षा आक्षेप), in the ONE
+format the auditor gave on 29.12.2026 ("2024-2025_607_28192.doc", LFA Amravati, ग्रामीण पाणी पुरवठा विभाग, 28
+objections). Owner: "font, size, justification as it is, in every proposal; this format continues; nothing of your own".
 
-Layout follows the LFA Maharashtra audit report (sample: "LFA Audit Report Achalpur Municipal Council 2019-20.pdf",
-library/sthanik_nidhi_lekhapariksha/03_lekhapariksha_ahwal/sansthanik/, pdf pages 20-21 and 44-48):
-page header "<संस्था>, <वर्ष>", footer "[N]"; per objection: number + title (bold italic), लेखापरीक्षण वर्ष,
-अनियमितता संख्या, लेखा शीर्ष, अनियमितता कलम (Maharashtra Local Fund Audit Act 1930 s. 9 (a)-(d): "9अ" … "9ड"),
-गुंतलेली / आक्षेपाधीन / वसूलपात्र रक्कम, a boxed summary, the facts (वस्तुस्थिती) with tables, the provisions quoted
-with their source, "वरील बाबत लेखापरीक्षणाचे अभिप्राय खालीलप्रमाणे आहेत." + numbered points, the amount working and
-the records whose production would settle the objection. Finance Dept GR स्थानिले-2023/प्र.क्र.49/कोषा प्रशा-4,
-dt. 24.08.2023 para 8.3 (02_shasan_nirnay, pdf p. 8) forbids directions such as "पूर्तता करावी", "खुलासा करावा",
-"जबाबदारी निश्चित करावी" in an objection para, so the builder adds NO closing direction (the 2021 Achalpur sample's
-"उपरोक्त अभिप्रायांची अनुपालनासह पूर्तता करावी." predates that GR); para 6.4 of the same GR requires the dated half
-margin memo (अर्ध समास ज्ञापन) number in every para -> field "hmm".
+Every objection = exactly these six tables, in this order, an empty paragraph after each, nothing else in the file (no
+cover, title, header, footer, page number, summary table, provision heading, closing line or signature):
+  1 क्रमांक + शीर्षक; योजना संकेतांक / योजनेचे नाव; शाखा संकेतांक, लेखा शिर्ष, निधीचा स्त्रोत, कलम, एकूण अनियमितता, गुंतलेली रक्कम
+  2 आक्षेपाधीन / वसूलपात्र / तात्पुरती अमान्य / अंतिम अमान्य रक्कम
+  3 सारांश = the title again (28 of 28 in the format)
+  4 the detail in one cell: opening paragraph(s) + particulars tables, then ONE paragraph "यावर लेखापरीक्षणाचे
+    अभिप्राय खालील प्रमाणे आहेत." with the numbered points on new lines
+  5 अर्ध समास क्र., दिनांक, लेप. वर्ष पासून / पर्यंत, ऑडीट कार्यालय संकेतांक
+  6 लेखा परीक्षकाचा संकेतांक
+Measured from the format: Letter page, 1 inch margins; Devanagari Mangal 11, digits / English Calibri 11; not bold; left
+aligned (the format sets no justification); 10 pt after, line 1.15; "outset" borders; cells centred vertically;
+English digits (Devanagari digits in the spec are converted).
 
-SPEC (JSON; "____" is allowed for any value the record does not give — never invent one):
-{
-  "sanstha":        str,   required  body name, e.g. "ग्रामपंचायत नमुना"
-  "prakar":         str,   required  gp | ps | zp | np | npr (ग्रामपंचायत / पंचायत समिती / जिल्हा परिषद / नगरपंचायत /
-                                     नगरपरिषद) — printed as its Marathi name when "sanstha" does not already carry it
-  "taluka":         str,   optional
-  "jilha":          str,   optional
-  "vittiya_varsh":  str,   required  "2024-25" or "2024-2025"
-  "lekhaparikshak": str | {"nav": str, "padnam": str}   optional  signature block at the end
-  "karyalay":       str,   optional  e.g. "स्थानिक निधी लेखापरीक्षा कार्यालय, अमरावती" (cover line)
-  "summary_table":  bool,  default true  the objections summary table after the cover block
-  "objections": [ {                                   required, at least one
-      "kramank":      int | str, required
-      "shirshak":     str,       required  title, ends without "बाबत" being forced
-      "kalam":        str,       optional  "9अ" | "9ब" | "9क" | "9ड" (LFA Act s. 9; ड = Part II other irregularities)
-      "lekha_shirsh": str,       optional  e.g. "ग्रामपंचायत निधी" / "15 वा वित्त आयोग"
-      "aniyamitata_sankhya": int, optional  default = number of "truti" points
-      "hmm":          {"kramank": str, "dinank": str}, optional  dated half margin memo; printed as "अर्ध समास
-                                   ज्ञापन क्र. … दि. …" ("____" when the auditor has not issued it yet)
-      "saransh":      str,       optional  boxed one-paragraph summary of the irregularity
-      "vastusthiti":  str | [block], required  facts; block = str (paragraph) | {"table": [[hdr...], [row...] ...]}
-                                   | {"bullets": [str, ...]} — each fact with its document + page, e.g.
-                                   "(मोजमाप पुस्तिका क्र. 12, पृ. 34)"
-      "tartud": [ {"text": str, "source": str} ],  provisions: verbatim quote + exact source (code / rule / form no.,
-                                   GR no. + date + para, page). source "____" when it could not be located.
-      "truti":        str | [str], required  the deficiencies, one per point (printed as 1., 2., …)
-      "rakkam": {                optional
-          "guntleli":     number | "____",   amount involved (गुंतलेली रक्कम)
-          "aakshepadhin": number | "____",   amount under objection
-          "vasulpatra":   number | "____",   recoverable amount
-          "hishob": str | [str] | [[label, number], ...]  the arithmetic: lines, or rows whose amounts are summed by
-                                   the builder ("एकूण"); a mismatch between that total and vasulpatra (or, when
-                                   vasulpatra is 0 / absent, aakshepadhin) is reported on stderr and exits 3
-      },
-      "purtata":      str | [str], optional  the records / amounts whose production or credit would settle the
-                                   objection, as nouns (e.g. "मूळ रॉयल्टी पास, रु. 3,000") — never a direction
-                                   (GR 24.08.2023 para 8.3); printed under "अनुपालनासाठी आवश्यक अभिलेख"
-  } ],
-  "closing_line":   str,   optional  a closing line after every objection, only when the auditor's office asks for one
-}
-Amounts print as "रु. 2,71,275/-" (Indian grouping; paise kept when given). Digits stay English as in the LFA reports
-unless --marathi-digits. After building: tools/clean_meta.clean_docx (blank metadata + the common font rule of
-tools/font_rule.py: Marathi DVOT-SurekhMR, English Times New Roman) and tools/office_fonts.fix_file (styles / docDefaults),
-so tools/office_check.py passes. Exit 0 ok, 2 bad spec, 3 amount working does not add up (file still written).
-"""
+SPEC (JSON; "____" = not in the record — never invent a value, a code least of all):
+{ "varsh": "2024-2025",                 required (yyyy-yyyy+1; "2024-25" is widened)
+  "audit_karyalay": str,                ऑडीट कार्यालय संकेतांक           (default "____")
+  "lekhaparikshak": str,                "संकेतांक - नाव"                  (default "____")
+  "shakha": str,                        शाखा संकेतांक for all objections  (default "____")
+  "objections": [ {
+      "kramank": int, "shirshak": str,                         required
+      "yojana_sanketank": str, "yojana_nav": str, "shakha": str, "lekha_shirsh": str, "nidhi_strot": str,
+      "kalam": "9अ" | "9ब" | "9क" | "9ड",                      required (LFA Act 1930 s. 9)
+      "guntleli": number | "____",                             required
+      "aakshepadhin" | "vasulpatra" | "tatpurti" | "antim": number | "____"   (default 0, as in the format)
+      "tapshil": [ str | {"table": [[cell, …], …]} ],          required; opening text and particulars tables
+      "abhipray_lead": str,                                    default "यावर लेखापरीक्षणाचे अभिप्राय खालील प्रमाणे आहेत."
+      "abhipray": [str, …],                                    required; one string per point, without its number
+      "sources": [str, …],                                     NOT printed: per point, provision source + document page
+      "hishob": [[label, number], …],                          NOT printed: must add up to vasulpatra, else aakshepadhin
+      "hmm": {"kramank": str, "dinank": "dd/mm/yyyy"},         default "____"
+      "varsh_pasun": str, "varsh_paryant": str } ] }           default "varsh"
+एकूण अनियमितता is counted from "abhipray". Exit 0 ok, 2 bad spec, 3 hishob does not add up (file still written)."""
 import json
 import os
 import re
 import sys
 
 from docx import Document
-from docx.enum.section import WD_ORIENT  # noqa: F401 — portrait (default)
-from docx.enum.table import WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Pt
+from docx.shared import Pt, Twips
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-FONT = "DVOT-SurekhMR"
-SIZE = 13
-PRAKAR = {"gp": "ग्रामपंचायत", "ps": "पंचायत समिती", "zp": "जिल्हा परिषद", "np": "नगरपंचायत", "npr": "नगरपरिषद"}
-KALAM = {"9अ": "कलम 9 (अ)", "9ब": "कलम 9 (ब)", "9क": "कलम 9 (क)", "9ड": "कलम 9 (ड)"}
+DEVA, LATIN, SIZE = "Mangal", "Calibri", 11
+STYLE_MARK = "LekhaparikshaAakshep"   # style id that tells office_fonts / office_check: this format's own fonts
+KALAM = ("9अ", "9ब", "9क", "9ड")
+LEAD = "यावर लेखापरीक्षणाचे अभिप्राय खालील प्रमाणे आहेत."
+BLANK = "____"
+WIDTH = 9390
 DIRECTIVES = ("मान्यता घ्यावी", "खात्री पटवावी", "पूर्तता करावी", "स्पष्टता करावी", "खुलासा करावा", "प्रयोजन स्पष्ट करावे",
               "जबाबदारी निश्चित करावी", "प्रशासकीय कार्यवाही करावी")  # GR 24.08.2023 para 8.3
-BLANK = "____"
+NOTES = re.compile(r"पीडीएफ\s*पृ|LIB/|library/|\.pdf|पडताळणी\s+अपूर्ण", re.I)  # working notes never printed
+DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+DEVA_RUN = re.compile(r"[\u0900-\u097F\u200c\u200d]+")
 
 
 class SpecError(Exception):
     pass
 
 
-def money(v):
-    """Indian grouping: 271275 -> '2,71,275'; 1234.5 -> '1,234.50'; '____' / None -> '____'."""
-    if v is None or v == "" or v == BLANK:
-        return BLANK
-    if isinstance(v, str):
-        s = v.replace(",", "").strip()
-        if not re.fullmatch(r"-?\d+(\.\d+)?", s):
-            return v
-        v = float(s) if "." in s else int(s)
-    neg = v < 0
-    v = abs(v)
-    whole = int(v)
-    frac = round(v - whole, 2)
-    s = str(whole)
-    if len(s) > 3:
-        head, tail = s[:-3], s[-3:]
-        head = re.sub(r"(\d)(?=(\d\d)+$)", r"\1,", head)
-        s = head + "," + tail
-    if frac:
-        s += f"{frac:.2f}"[1:]
-    return ("-" if neg else "") + s
-
-
-def rs(v):
-    m = money(v)
-    return m if m == BLANK else f"रु. {m}/-"
-
-
 def num(v):
-    if isinstance(v, (int, float)):
-        return v
-    if isinstance(v, str) and re.fullmatch(r"-?\d+(\.\d+)?", v.replace(",", "").strip()):
-        s = v.replace(",", "").strip()
-        return float(s) if "." in s else int(s)
-    return None
+    s = str(v).translate(DIGITS).replace(",", "").strip()
+    return (float(s) if "." in s else int(s)) if re.fullmatch(r"-?\d+(\.\d+)?", s) else None
 
 
-def as_list(v):
-    if v is None:
-        return []
-    return v if isinstance(v, list) else [v]
+def amount(v, default=BLANK):
+    """The format prints plain figures: 1592251, 0."""
+    if v in (None, ""):
+        return str(default)
+    n = num(v)
+    if n is None:
+        return str(v)
+    return f"{n:.2f}" if isinstance(n, float) and n != int(n) else str(int(n))
 
 
-def set_run_font(run, bold=None, italic=None, size=SIZE):
-    run.font.name = FONT
-    run.font.size = Pt(size)
-    rpr = run._element.get_or_add_rPr()
-    rf = rpr.find(qn("w:rFonts"))
-    if rf is None:
-        rf = OxmlElement("w:rFonts")
-        rpr.insert(0, rf)
-    for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
-        rf.set(qn(a), FONT)
-    szcs = OxmlElement("w:szCs")
-    szcs.set(qn("w:val"), str(size * 2))
-    rpr.append(szcs)
-    if bold is not None:
-        run.bold = bold
-        if bold:
-            rpr.append(OxmlElement("w:bCs"))
-    if italic is not None:
-        run.italic = italic
-        if italic:
-            rpr.append(OxmlElement("w:iCs"))
-    return run
+def year(v):
+    v = str(v or "").translate(DIGITS).strip()
+    m = re.fullmatch(r"(\d{4})-(\d{2})", v)
+    return f"{m.group(1)}-{int(m.group(1)) + 1}" if m else v or BLANK
 
 
-def para(doc_or_cell, text="", bold=False, italic=False, size=SIZE, align=None, space_after=4, indent_cm=None,
-         first_line_cm=None, keep_next=False):
-    p = doc_or_cell.add_paragraph()
-    if text:
-        set_run_font(p.add_run(text), bold=bold, italic=italic, size=size)
-    pf = p.paragraph_format
-    pf.space_after = Pt(space_after)
-    pf.space_before = Pt(0)
-    pf.line_spacing = 1.15
-    if align == "center":
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    elif align == "right":
-        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    elif align == "justify":
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    if indent_cm is not None:
-        pf.left_indent = Cm(indent_cm)
-    if first_line_cm is not None:
-        pf.first_line_indent = Cm(first_line_cm)
-    if keep_next:
-        pf.keep_with_next = True
-    return p
+def el(tag, **attrs):
+    e = OxmlElement(tag)
+    for k, v in attrs.items():
+        e.set(qn(f"w:{k}"), str(v))
+    return e
 
 
-def label_value(doc, label, value, italic=False):
-    p = para(doc, space_after=1)
-    set_run_font(p.add_run(f"{label} : "), bold=True, italic=italic)
-    set_run_font(p.add_run(str(value)), italic=italic)
-    return p
+def add_text(p, text):
+    """Mangal for Devanagari, the default Calibri for the rest, as in the format; new line = line break."""
+    text = str(text).translate(DIGITS)
+    for i, line in enumerate(text.split("\n")):
+        if i:
+            p.add_run().add_break()
+        pos = 0
+        for m in list(DEVA_RUN.finditer(line)) + [None]:
+            plain = line[pos:m.start() if m else len(line)]
+            if plain:
+                p.add_run(plain)
+            if m:
+                r = p.add_run(m.group(0))
+                r._element.get_or_add_rPr().insert(0, el("w:rFonts", ascii=DEVA, hAnsi=DEVA, cs=DEVA))
+                pos = m.end()
 
 
-def cell_borders(table):
-    tbl = table._tbl
-    tblPr = tbl.tblPr
-    b = OxmlElement("w:tblBorders")
-    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
-        e = OxmlElement(f"w:{edge}")
-        e.set(qn("w:val"), "single")
-        e.set(qn("w:sz"), "4")
-        e.set(qn("w:space"), "0")
-        e.set(qn("w:color"), "000000")
-        b.append(e)
-    tblPr.append(b)
+def borders(tag, val="outset", color="000000"):
+    b = el(tag)
+    for edge in ("top", "left", "bottom", "right"):
+        b.append(el(f"w:{edge}", val=val, sz=6, space=0, color=color))
+    return b
 
 
-def table(doc, rows, header=True, bold_last=False, widths=None, align_num=True):
-    if not rows:
-        return None
-    ncol = max(len(r) for r in rows)
-    t = doc.add_table(rows=0, cols=ncol)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    cell_borders(t)
-    for i, r in enumerate(rows):
-        cells = t.add_row().cells
-        for j in range(ncol):
-            v = r[j] if j < len(r) else ""
-            txt = money(v) if isinstance(v, (int, float)) else str(v)
-            c = cells[j]
-            c.paragraphs[0].text = ""
-            p = c.paragraphs[0]
-            set_run_font(p.add_run(txt), bold=(header and i == 0) or (bold_last and i == len(rows) - 1), size=SIZE - 1)
-            p.paragraph_format.space_after = Pt(0)
-            if (header and i == 0):
-                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            elif j == 0 and re.fullmatch(r"\d{1,3}", txt or "x"):
-                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            elif align_num and (isinstance(v, (int, float)) or re.fullmatch(r"[\d,./-]+", txt or "x")):
-                p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        if header and i == 0:
-            trPr = t.rows[i]._tr.get_or_add_trPr()
-            th = OxmlElement("w:tblHeader")
-            trPr.append(th)
-    if widths:
-        t.autofit = False
-        tblPr = t._tbl.tblPr
-        lay = OxmlElement("w:tblLayout")
-        lay.set(qn("w:type"), "fixed")
-        tblPr.append(lay)
-        grid = t._tbl.tblGrid
-        for j, gc in enumerate(grid.findall(qn("w:gridCol"))):
-            if j < len(widths):
-                gc.set(qn("w:w"), str(int(widths[j] * 567)))
-        for row in t.rows:
-            for j, wcm in enumerate(widths[:ncol]):
-                row.cells[j].width = Cm(wcm)
-    para(doc, space_after=2)
+def table(host, rows, grid, inner=False):
+    """rows = [[(text, span), …]]; grid = column widths in twips."""
+    t = host.add_table(rows=0, cols=len(grid)) if not inner else host.add_table(rows=0, cols=len(grid))
+    pr = t._tbl.tblPr
+    for c in list(pr):
+        pr.remove(c)
+    pr.append(el("w:tblW", w=0, type="auto"))
+    pr.append(borders("w:tblBorders", "single" if inner else "outset"))
+    mar = el("w:tblCellMar")
+    for edge in ("top", "left", "bottom", "right"):
+        mar.append(el(f"w:{edge}", w=15, type="dxa"))
+    pr.append(mar)
+    pr.append(el("w:tblLook", val="04A0"))
+    for gc, wd in zip(t._tbl.tblGrid.findall(qn("w:gridCol")), grid):
+        gc.set(qn("w:w"), str(wd))
+    for row in rows:
+        tr = el("w:tr")
+        t._tbl.append(tr)
+        at = 0
+        for text, span in row:
+            tc = el("w:tc")
+            tp = el("w:tcPr")
+            tp.append(el("w:tcW", w=sum(grid[at:at + span]), type="dxa"))
+            if span > 1:
+                tp.append(el("w:gridSpan", val=span))
+            tp.append(borders("w:tcBorders", color="auto" if inner else "000000"))
+            tp.append(el("w:vAlign", val="center"))
+            tc.append(tp)
+            tc.append(el("w:p"))
+            tr.append(tc)
+            at += span
+            if text is not None:
+                from docx.table import _Cell
+                add_text(_Cell(tc, t).paragraphs[0], text)
     return t
 
 
-def box(doc, text):
-    t = doc.add_table(rows=1, cols=1)
-    cell_borders(t)
-    c = t.rows[0].cells[0]
-    p = c.paragraphs[0]
-    set_run_font(p.add_run(text))
-    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    para(doc, space_after=2)
+def cells(*texts):
+    return [(x, 1) for x in texts]
 
 
-def page_number_footer(section):
-    p = section.footer.paragraphs[0]
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    set_run_font(p.add_run("["), size=SIZE - 2)
-    r = p.add_run()
-    set_run_font(r, size=SIZE - 2)
-    for kind, txt in (("begin", None), (None, " PAGE "), ("end", None)):
-        if kind:
-            f = OxmlElement("w:fldChar")
-            f.set(qn("w:fldCharType"), kind)
-            r._element.append(f)
+def widths(rows, total=WIDTH - 60):
+    """Column widths of a particulars table from its text (a label column stays readable, every column >= 700)."""
+    n = max(len(r) for r in rows)
+    need = [max(min(max(len(str(r[j])) if j < len(r) else 0 for r in rows), 45), 5) for j in range(n)]
+    low = min(700, total // n)
+    out = [low + int((total - low * n) * x / sum(need)) for x in need]
+    out[-1] += total - sum(out)
+    return out
+
+
+def detail(cell, o):
+    first = [cell.paragraphs[0]]
+
+    def para(text):
+        p = first.pop() if first else cell.add_paragraph()
+        add_text(p, text)
+
+    for b in o["tapshil"]:
+        if isinstance(b, dict):
+            if first:
+                first.pop()._element.getparent().remove(cell.paragraphs[0]._element)
+            rows = b["table"]
+            n = max(len(r) for r in rows)
+            table(cell, [cells(*[x if x is not None else "" for x in list(r) + [""] * (n - len(r))]) for r in rows],
+                  widths(rows), inner=True)
+            # python-docx adds an empty paragraph after a nested table; the format has none before the next text
+            last = cell._tc[-1]
+            if last.tag == qn("w:p") and not "".join(last.itertext()):
+                cell._tc.remove(last)
         else:
-            it = OxmlElement("w:instrText")
-            it.set(qn("xml:space"), "preserve")
-            it.text = txt
-            r._element.append(it)
-    set_run_font(p.add_run("]"), size=SIZE - 2)
+            para(b)
+    pts = [f"{k}. {re.sub(r'^\s*[0-9०-९]+\s*[.)]\s*', '', x)}" for k, x in enumerate(o["abhipray"], 1)]
+    para("\n".join([o.get("abhipray_lead") or LEAD] + pts))
 
 
 def validate(spec):
     errs = []
-    for k in ("sanstha", "prakar", "vittiya_varsh", "objections"):
-        if not spec.get(k):
-            errs.append(f"'{k}' missing")
-    if spec.get("prakar") and spec["prakar"] not in PRAKAR:
-        errs.append(f"prakar '{spec['prakar']}' not one of {sorted(PRAKAR)}")
-    for i, o in enumerate(as_list(spec.get("objections"))):
-        for k in ("kramank", "shirshak", "vastusthiti", "truti"):
+    if not re.fullmatch(r"\d{4}-\d{4}|____", year(spec.get("varsh"))):
+        errs.append("'varsh' must be yyyy-yyyy (e.g. 2024-2025) or ____")
+    objs = spec.get("objections")
+    if not isinstance(objs, list) or not objs:
+        raise SpecError("; ".join(errs + ["'objections' missing"]))
+    known = {"kramank", "shirshak", "yojana_sanketank", "yojana_nav", "shakha", "lekha_shirsh", "nidhi_strot", "kalam",
+             "guntleli", "aakshepadhin", "vasulpatra", "tatpurti", "antim", "tapshil", "abhipray_lead", "abhipray",
+             "sources", "hishob", "hmm", "varsh_pasun", "varsh_paryant"}
+    for i, o in enumerate(objs, 1):
+        for k in ("kramank", "shirshak", "kalam", "guntleli", "tapshil", "abhipray"):
             if o.get(k) in (None, "", []):
-                errs.append(f"objection {i + 1}: '{k}' missing")
-        text = json.dumps({k: v for k, v in o.items() if k != "tartud"}, ensure_ascii=False)  # quotes stay verbatim
-        for d in DIRECTIVES:
-            if d in text:
-                errs.append(f"objection {i + 1}: direction '{d}' (GR 24.08.2023 para 8.3 forbids it in an objection)")
+                errs.append(f"objection {i}: '{k}' missing")
+        for k in set(o) - known:
+            errs.append(f"objection {i}: unknown field '{k}' (the format has no place for it)")
         if o.get("kalam") and o["kalam"] not in KALAM:
-            errs.append(f"objection {i + 1}: kalam '{o['kalam']}' not one of {sorted(KALAM)}")
-        for j, t in enumerate(as_list(o.get("tartud"))):
-            if not isinstance(t, dict) or not t.get("text") or not t.get("source"):
-                errs.append(f"objection {i + 1}: tartud {j + 1} needs text and source ('____' when not located)")
+            errs.append(f"objection {i}: kalam '{o['kalam']}' not one of {KALAM}")
+        for k in ("tapshil", "abhipray"):
+            if o.get(k) and not isinstance(o[k], list):
+                errs.append(f"objection {i}: '{k}' must be a list")
+        for b in o.get("tapshil") or []:
+            if isinstance(b, dict) and not (isinstance(b.get("table"), list) and b["table"] and all(isinstance(r, list) and r for r in b["table"])):
+                errs.append(f"objection {i}: a tapshil table needs rows")
+        if any(not isinstance(x, str) or not x.strip() for x in o.get("abhipray") or []):
+            errs.append(f"objection {i}: an empty abhipray point")
+        shown = json.dumps({k: v for k, v in o.items() if k not in ("sources", "hishob")}, ensure_ascii=False)
+        own = re.sub(r"“[^”]*”", "", shown)   # quotes stay verbatim
+        errs += [f"objection {i}: direction '{d}' (GR 24.08.2023 para 8.3 forbids it)" for d in DIRECTIVES if d in own]
+        m = NOTES.search(shown)
+        if m:
+            errs.append(f"objection {i}: working note '{m.group(0)}' in the text (goes into 'sources' or a warning)")
     if errs:
         raise SpecError("; ".join(errs))
 
 
-def hishob_check(o):
-    """Sum of [label, amount] rows vs vasulpatra / aakshepadhin -> (rows_with_total | None, problem | None)."""
-    r = o.get("rakkam") or {}
-    h = r.get("hishob")
-    if not isinstance(h, list) or not h or not all(isinstance(x, list) and len(x) == 2 for x in h):
-        return None, None
-    vals = [num(x[1]) for x in h]
-    if any(v is None for v in vals):
-        return [[x[0], x[1]] for x in h], None
+def hishob_problem(o):
+    rows = o.get("hishob")
+    if not rows:
+        return None
+    vals = [num(r[1]) for r in rows]
+    target = num(o.get("vasulpatra", 0)) or num(o.get("aakshepadhin", 0))
+    if None in vals or target is None:
+        return None
     total = round(sum(vals), 2)
-    target = num(r.get("vasulpatra")) or num(r.get("aakshepadhin"))
-    prob = None
-    if target is not None and abs(total - target) > 0.005:
-        prob = f"objection {o.get('kramank')}: hishob total {total} != {target}"
-    return [["तपशील", "रक्कम (रु.)"]] + [[x[0], num(x[1])] for x in h] + [["एकूण", total]], prob
+    return None if abs(total - target) <= 0.005 else f"objection {o['kramank']}: hishob total {total} != {target}"
 
 
-def build(spec, out, marathi_digits=False):
+def build(spec, out):
     validate(spec)
-    problems = []
     doc = Document()
     sec = doc.sections[0]
-    sec.page_height, sec.page_width = Cm(29.7), Cm(21.0)
-    sec.left_margin = sec.right_margin = Cm(2.2)
-    sec.top_margin, sec.bottom_margin = Cm(2.0), Cm(2.0)
+    sec.page_width, sec.page_height = Twips(12240), Twips(15840)
+    sec.left_margin = sec.right_margin = sec.top_margin = sec.bottom_margin = Twips(1440)
+    sec.header_distance = sec.footer_distance = Twips(720)
     st = doc.styles["Normal"]
-    st.font.name = FONT
     st.font.size = Pt(SIZE)
+    rpr = st.element.get_or_add_rPr()
+    for c in rpr.findall(qn("w:rFonts")) + rpr.findall(qn("w:szCs")):
+        rpr.remove(c)
+    rpr.insert(0, el("w:rFonts", ascii=LATIN, hAnsi=LATIN, eastAsia=LATIN, cs=DEVA))
+    rpr.find(qn("w:sz")).addnext(el("w:szCs", val=SIZE * 2))
+    st.paragraph_format.space_after = Pt(10)
+    st.paragraph_format.line_spacing = 1.15
+    from docx.enum.style import WD_STYLE_TYPE
+    doc.styles.add_style(STYLE_MARK, WD_STYLE_TYPE.PARAGRAPH).base_style = st
 
-    name = spec["sanstha"]
-    pk = PRAKAR[spec["prakar"]]
-    if pk not in name:
-        name = f"{pk} {name}"
-    fy = spec["vittiya_varsh"]
-    hp = sec.header.paragraphs[0]
-    set_run_font(hp.add_run(f"{name}, {fy}"), size=SIZE - 1)
-    page_number_footer(sec)
-
-    # cover block
-    para(doc, name, bold=True, size=SIZE + 3, align="center", space_after=2)
-    place = ", ".join(x for x in (f"ता. {spec['taluka']}" if spec.get("taluka") else "",
-                                  f"जि. {spec['jilha']}" if spec.get("jilha") else "") if x)
-    if place:
-        para(doc, place, align="center", space_after=2)
-    para(doc, f"लेखापरीक्षण आक्षेप, वित्तीय वर्ष {fy}", bold=True, size=SIZE + 1, align="center", space_after=2)
-    if spec.get("karyalay"):
-        para(doc, spec["karyalay"], align="center", space_after=8)
-    else:
-        para(doc, space_after=6)
-
-    objs = as_list(spec["objections"])
-    if spec.get("summary_table", True):
-        para(doc, "आक्षेपांचा गोषवारा", bold=True, space_after=2, keep_next=True)
-        rows = [["अ.क्र.", "आक्षेपाचे शीर्षक", "कलम", "आक्षेपाधीन रक्कम (रु.)", "वसूलपात्र रक्कम (रु.)"]]
-        ta = tv = 0
-        blank_a = blank_v = False
-        for o in objs:
-            r = o.get("rakkam") or {}
-            a, v = num(r.get("aakshepadhin")), num(r.get("vasulpatra"))
-            rows.append([str(o["kramank"]), o["shirshak"], KALAM.get(o.get("kalam"), "").replace("कलम ", ""),
-                         a if a is not None else (r.get("aakshepadhin") or BLANK),
-                         v if v is not None else (r.get("vasulpatra") or BLANK)])
-            if a is None:
-                blank_a = blank_a or bool(r.get("aakshepadhin"))
-            else:
-                ta += a
-            if v is None:
-                blank_v = blank_v or bool(r.get("vasulpatra"))
-            else:
-                tv += v
-        rows.append(["", "एकूण", "", round(ta, 2), round(tv, 2)])
-        table(doc, rows, bold_last=True, widths=[1.5, 8.3, 1.6, 2.6, 2.6])
-        if blank_a or blank_v:
-            problems.append("summary: some amounts are '____' — totals cover the known amounts only")
-
-    for o in objs:
-        doc.add_paragraph().paragraph_format.space_after = Pt(2)
-        para(doc, f"{o['kramank']}    {o['shirshak']}", bold=True, italic=True, size=SIZE + 1, space_after=6,
-             keep_next=True)
-        truti = [t for t in as_list(o.get("truti")) if t]
-        label_value(doc, "लेखापरीक्षण वर्ष", fy)
-        label_value(doc, "अनियमितता संख्या", o.get("aniyamitata_sankhya") or len(truti))
-        hm = o.get("hmm")
-        if hm:
-            label_value(doc, "अर्ध समास ज्ञापन", f"क्र. {hm.get('kramank') or BLANK}, दि. {hm.get('dinank') or BLANK}")
-        if o.get("lekha_shirsh"):
-            label_value(doc, "लेखा शीर्ष", o["lekha_shirsh"], italic=True)
-        if o.get("kalam"):
-            label_value(doc, "अनियमितता कलम", o["kalam"], italic=True)
-        r = o.get("rakkam") or {}
-        for key, lab in (("guntleli", "गुंतलेली रक्कम"), ("aakshepadhin", "आक्षेपाधीन रक्कम"),
-                         ("vasulpatra", "वसूलपात्र रक्कम")):
-            if key in r and r[key] not in (None, ""):
-                label_value(doc, lab, rs(r[key]))
-        para(doc, space_after=2)
-        if o.get("saransh"):
-            box(doc, o["saransh"])
-
-        para(doc, "वस्तुस्थिती", bold=True, space_after=2, keep_next=True)
-        for b in as_list(o["vastusthiti"]):
-            if isinstance(b, dict) and "table" in b:
-                table(doc, b["table"], bold_last=bool(b.get("bold_last")))
-            elif isinstance(b, dict) and "bullets" in b:
-                for k, x in enumerate(b["bullets"], 1):
-                    para(doc, f"({k}) {x}", align="justify", indent_cm=0.8, space_after=2)
-            else:
-                para(doc, str(b), align="justify", first_line_cm=1.0)
-
-        tart = as_list(o.get("tartud"))
-        if tart:
-            para(doc, "नियम / तरतूद", bold=True, space_after=2, keep_next=True)
-            for k, t in enumerate(tart, 1):
-                p = para(doc, align="justify", indent_cm=0.5, space_after=3)
-                set_run_font(p.add_run(f"({k}) “{t['text']}”"))
-                set_run_font(p.add_run(f" ({t['source']})"), italic=True)
-                if t["source"].strip() == BLANK:
-                    problems.append(f"objection {o['kramank']}: provision {k} source '____'")
-
-        para(doc, "वरील बाबत लेखापरीक्षणाचे अभिप्राय खालीलप्रमाणे आहेत.", space_after=3, keep_next=True)
-        for k, x in enumerate(truti, 1):
-            para(doc, f"{k}. {x}", align="justify", indent_cm=0.6, first_line_cm=-0.6, space_after=3)
-
-        h = r.get("hishob")
-        if h:
-            para(doc, "रकमेचा हिशोब", bold=True, space_after=2, keep_next=True)
-            rows, prob = hishob_check(o)
-            if prob:
-                problems.append(prob)
-            if rows and rows[0] == ["तपशील", "रक्कम (रु.)"]:
-                table(doc, rows, bold_last=True, widths=[11.0, 4.0])
-            elif rows:
-                table(doc, [["तपशील", "रक्कम (रु.)"]] + rows, widths=[11.0, 4.0])
-            else:
-                for x in as_list(h):
-                    para(doc, str(x), align="justify", indent_cm=0.5, space_after=2)
-
-        purt = [x for x in as_list(o.get("purtata")) if x]
-        if purt:
-            para(doc, "अनुपालनासाठी आवश्यक अभिलेख", bold=True, space_after=2, keep_next=True)
-            for k, x in enumerate(purt, 1):
-                para(doc, f"({k}) {x}" if len(purt) > 1 else x, align="justify", indent_cm=0.5, space_after=2)
-        if spec.get("closing_line"):
-            para(doc, spec["closing_line"], space_after=8)
-        else:
-            para(doc, space_after=6)
-
-    lp = spec.get("lekhaparikshak")
-    if lp:
-        nav, pad = (lp.get("nav", ""), lp.get("padnam", "")) if isinstance(lp, dict) else (lp, "")
-        para(doc, space_after=18)
-        para(doc, f"( {nav} )", align="right", space_after=0)
-        if pad:
-            para(doc, pad, align="right", space_after=0)
-        if spec.get("karyalay"):
-            para(doc, spec["karyalay"], align="right", space_after=0)
-
+    varsh = year(spec.get("varsh"))
+    for i, o in enumerate(spec["objections"]):
+        g = lambda k, d=BLANK: str(o.get(k) or spec.get(k) or d)  # noqa: E731
+        if i:
+            doc.add_paragraph()
+        table(doc, [
+            [(o["kramank"], 1), (o["shirshak"], 5)],
+            [("योजना संकेतांक", 1), ("योजनेचे नाव", 5)],
+            [(g("yojana_sanketank"), 1), (g("yojana_nav"), 5)],
+            cells("शाखा संकेतांक", "लेखा शिर्ष", "निधीचा स्त्रोत", "कलम", "एकूण अनियमितता", "गुंतलेली रक्कम"),
+            cells(g("shakha"), g("lekha_shirsh"), g("nidhi_strot"), o["kalam"], len(o["abhipray"]), amount(o["guntleli"])),
+        ], [1420, 1633, 1763, 1683, 2021, 870])
+        doc.add_paragraph()
+        table(doc, [cells("आक्षेपाधीन रक्कम", "वसूलपात्र रक्कम", "तात्पुरती अमान्य रक्कम", "अंतिम अमान्य रक्कम"),
+                    cells(*[amount(o.get(k), 0) for k in ("aakshepadhin", "vasulpatra", "tatpurti", "antim")])],
+              [2390, 2345, 2338, 2317])
+        doc.add_paragraph()
+        table(doc, [cells(o["shirshak"])], [WIDTH])
+        doc.add_paragraph()
+        t = table(doc, [cells(None)], [WIDTH])
+        detail(t.rows[0].cells[0], o)
+        doc.add_paragraph()
+        h = o.get("hmm") or {}
+        table(doc, [cells("अर्ध समास क्र.", "दिनांक \n(dd/mm/yyyy)", "लेप. वर्ष पासून \n(yyyy-yyyy+1)",
+                          "लेप. वर्षा पर्यंत \n(yyyy-yyyy+1)", "ऑडीट कार्यालय संकेतांक"),
+                    cells(h.get("kramank") or BLANK, h.get("dinank") or BLANK, year(o.get("varsh_pasun") or varsh),
+                          year(o.get("varsh_paryant") or varsh), spec.get("audit_karyalay") or BLANK)],
+              [1719, 2110, 1830, 1830, 1901])
+        doc.add_paragraph()
+        table(doc, [cells("लेखा परीक्षकाचा संकेतांक ", spec.get("lekhaparikshak") or BLANK)], [2899, 6491])
+        doc.add_paragraph()
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     doc.save(out)
     import clean_meta
-    clean_meta.clean_docx(out)
+    clean_meta.clean_docx(out, fonts=False)
+    return [p for p in map(hishob_problem, spec["objections"]) if p]
+
+
+def is_format(path):
+    """True for a .docx made by this builder: office_fonts / office_check keep its fonts."""
+    import zipfile
     try:
-        import office_fonts
-        office_fonts.fix_file(out)
-    except Exception as e:  # noqa: BLE001 — fonts already set by clean_meta; report only
-        problems.append(f"office_fonts: {e}")
-    if marathi_digits:
-        import marathi_digits
-        marathi_digits.marathi_digits_docx(out)
-    return problems
+        with zipfile.ZipFile(path) as z:
+            return f'w:styleId="{STYLE_MARK}"'.encode() in z.read("word/styles.xml")
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return False
+
+
+def format_problems(path):
+    """[] when the file still has the format's fonts, size, alignment, page and six tables per objection."""
+    doc, P = Document(path), []
+    body = doc.element.body
+    tops = [t for t in body.iterchildren(qn("w:tbl"))]
+    if not tops or len(tops) % 6:
+        P.append(f"{len(tops)} tables (six per objection expected)")
+    if [e for e in body.iterchildren(qn("w:p")) if "".join(e.itertext()).strip()]:
+        P.append("text outside the format's tables")
+    if list(body.iter(qn("w:jc"))) or list(body.iter(qn("w:sz"))) or list(body.iter(qn("w:b"))):
+        P.append("alignment / size / bold set on the text (the format sets none)")
+    bad = 0
+    for r in body.iter(qn("w:r")):
+        t = "".join(x.text or "" for x in r.iter(qn("w:t")))
+        f = r.find(qn("w:rPr") + "/" + qn("w:rFonts"))
+        face = f.get(qn("w:ascii")) if f is not None else None
+        bad += face != (DEVA if DEVA_RUN.search(t) else None)
+        if t != t.translate(DIGITS):
+            P.append(f"Devanagari digits: {t[:30]}")
+    if bad:
+        P.append(f"{bad} text run(s) not {DEVA} (Marathi) / {LATIN} (digits, English)")
+    st = doc.styles["Normal"]
+    if st.font.name != LATIN or st.font.size != Pt(SIZE):
+        P.append(f"base font not {LATIN} {SIZE}")
+    s = doc.sections[0]
+    if (s.page_width, s.page_height, s.left_margin, s.top_margin) != (Twips(12240), Twips(15840), Twips(1440), Twips(1440)):
+        P.append("page size / margins")
+    return P
 
 
 def main(argv):
-    args = [a for a in argv if not a.startswith("--")]
-    if len(args) != 2:
+    if len(argv) != 2:
         print(__doc__)
         return 2
     try:
-        spec = json.load(open(args[0], encoding="utf-8"))
-        problems = build(spec, args[1], marathi_digits="--marathi-digits" in argv)
+        problems = build(json.load(open(argv[0], encoding="utf-8")), argv[1])
     except (SpecError, json.JSONDecodeError) as e:
         print(f"SPEC ERROR: {e}", file=sys.stderr)
         return 2
     for p in problems:
         print(f"WARN: {p}", file=sys.stderr)
-    print(f"OK {args[1]}")
-    return 3 if any("hishob total" in p for p in problems) else 0
+    print(f"OK {argv[1]}")
+    return 3 if problems else 0
 
 
 if __name__ == "__main__":

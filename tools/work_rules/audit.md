@@ -58,39 +58,34 @@ Short names used below:
 7. Report time limits (for the auditor's information, not an objection): LFA Act s. 8 and Village Panchayats Act s.
    140(1) — 3 and 2 months — GR-2023 para 8.6, pdf p. 8 [प्र].
 
-## 1. Objection format (confirmed from the LFA reports in LIB)
-Basis: ACH (LFA Amravati, Municipal Council, 2019-20) pdf pp. 20-24 (objections 1-3) and pp. 44-48 (works objections 14
-and 15) [प्र pp. 20, 21; ओ others]; PRC51 pdf pp. 60-61 (ZP objections 3.67-3.70) [ओ]. Every LFA objection there has:
-1. **Number + title** (bold italic), e.g. "14  खासदार स्थानिक विकास कार्यक्रम अंतर्गत प्रभाग क्र. 05 मध्ये रस्ता
-   कॉक्रीटीकरण करणे." (ACH p. 44); the title names the work / matter and often ends "… बाबत." / "… खर्चातील अनियमितता."
-2. **Header lines**: "लेखापरीक्षण वर्ष : 2019-2020", "अनियमितता संख्या : 07", "लेखा शीर्ष :00 नगर परिषद स्वः निधी",
-   "अनियमितता कलम : 9अ" (ACH p. 20); then "गुंतलेली रक्कम रु. …/-", "आक्षेपाधीन रक्कम रु. …/-", "वसूलपात्र रक्कम रु.
-   …/-" (ACH pp. 21, 23, 44, 46).
-3. **Boxed summary** of the irregularities with their rule (ACH p. 21 box; p. 44 box).
-4. **Facts** opening "<संस्था> येथील सन <वर्ष> या वित्तीय वर्षाचे लेखापरीक्षण केले असता …" (ACH pp. 21, 44); for a work, a
-   numbered particulars list: कामाचे नाव, प्रशासकीय मंजुरी, तांत्रिक मंजुरी, कंत्राटदार नाव, अंदाजपत्रकीय रक्कम,
-   निविदा मंजुरी, मंजूर निविदा दर, करारनामा, कामाचा आदेश, कामाची मुदत, मोजमाप पुस्तिका (क्र., पान), कामाची स्थिती /
-   काम पूर्ण दिनांक (ACH pp. 44-45, 47); then a table of the voucher: प्रमाणक क्र., दिनांक, रक्कम, पुरवठादार, तपशील,
-   एकूण कपाती, निव्वळ देयक, कपातीचा तपशील (आयकर, जीएसटी, उपकर, विमा, सुरक्षा ठेव, रॉयल्टी …) (ACH pp. 45, 47).
-5. **Lead-in** "वरील बाबत लेखापरीक्षणाचे अभिप्राय खालीलप्रमाणे आहेत." / "त्यावर लेखापरीक्षणात पुढील प्रमाणे अभिप्राय
-   देण्यात येत आहे." (ACH pp. 21, 45); PRC51: "याबाबत खालीलप्रमाणे अभिप्राय आहेत." (p. 60).
-6. **Numbered points**, each = provision (code rule / GR no. + date + para / agreement clause) + what the record shows +
-   the shortfall + the figure, e.g. "कामाचे करारनामा क्र. 145/2018-19 मधील अट क्रमांक 10 नुसार विहीत मुदतीत कामपुर्ण न
-   झाल्यास प्रतिदिन 90/- प्रमाणे दंड आकारणी करणे आवश्यक असतांना …" (ACH p. 45); arithmetic in the text or a table
-   (quantity x rate, approved rate vs paid rate, "रुपये 46,170/- चे जादा प्रदान", ACH p. 46; estimate vs actual with
-   "25 टक्के पेक्षा जादा खर्च", ACH p. 48).
-7. **Closing**: the 2019-20 sample ends "उपरोक्त अभिप्रायांची अनुपालनासह पूर्तता करावी." — not used after GR-2023 para
-   8.3 (§0.5); our file ends with "अनुपालनासाठी आवश्यक अभिलेख" (nouns only) when there is something to list.
-
-Mapping to the spec of tools/build_audit_objections.py (schema in its docstring): kramank, shirshak, kalam, lekha_shirsh,
-aniyamitata_sankhya, hmm, rakkam {guntleli, aakshepadhin, vasulpatra, hishob}, saransh (box), vastusthiti (facts + tables),
-tartud [{text, source}] (verbatim quotes with source — our file prints them separately under "नियम / तरतूद" so that each
-quote carries its exact source), truti (numbered points), purtata (records). Order of objections: 9अ, 9ब, 9क, 9ड (ACH
-index order, pdf pp. 5-9); within a kalam by amount.
+## 1. Objection format (binding, owner 29.12.2026)
+The auditor gave ONE format ("2024-2025_607_28192.doc") for every objection file from now on: "font, size, justification
+as it is; this format continues; nothing of your own". tools/build_audit_objections.py IS that format (its docstring
+lists the six tables and the spec); never restyle its output, never add a cover, heading, summary table, quote section,
+closing line or signature.
+How the format writes (28 objections read):
+1. **Title** names the work / purchase and ends "… अनियमिततेबाबत." / "… खर्चाबाबत."; the summary box repeats it.
+2. **Opening** (`tapshil`): "<संस्था / विभाग> येथील सन <वर्ष> या वित्तीय वर्षाचे लेखापरीक्षण करता … कामांचा तपशिल पुढील प्रमाणे
+   आहे." Then a particulars table. Works: one column per work, rows अ.क्र., बांधकामाचे नाव, प्रशासकीय मान्यता (क्र./दिनांक,
+   रक्कम), योजनेचे नाव, करारनामा क्र., तांत्रिक मान्यता, कार्यारंभ आदेश व मुदत, कंत्राटदाराचे नाव व दर, मोजमाप पुस्तिका क्र. व पान
+   क्र., कामाचे एकूण मूल्यांकन, काम पूर्णत्वाचा दिनांक, प्रमाणक क्र. दिनांक व रक्कम, कपातीवजा निव्वळ देय, कामावरील मागील खर्च,
+   कामावरील एकूण खर्च, कामाची स्थिती; more than 3 works -> a further table. Purchases / services: vouchers (प्रमाणक क्र.,
+   दिनांक, रक्कम, तपशील, एकूण) and the comparative table of the offers. Only rows the record supports; a value it does not
+   give = "नमूद नाही" when the document lacks it, "अस्पष्ट" when unreadable.
+3. **Points** (`abhipray`), numbered by the builder: provision with its full reference (code + rule, or department, GR
+   no., date, para) -> what was required -> what the record shows -> the effect. One matter per point; prose, no headings.
+4. **Not in the Word text**: PDF page numbers, library file names, "पडताळणी अपूर्ण", working notes -> spec `sources` (one per
+   point: provision source + document page) and run warnings. The builder refuses them in the text.
+5. **Codes** (योजना संकेतांक, लेखा शिर्ष, निधीचा स्त्रोत, अर्ध समास क्र. / दिनांक, ऑडीट कार्यालय संकेतांक, लेखा परीक्षकाचा संकेतांक): only
+   from the instruction or this case's own documents, else "____" + warning. NEVER copied from a format / sample file:
+   the names and codes in it belong to other auditors and other objections.
+6. The format file gives layout and manner only. Its facts, GR numbers and points are not sources: a provision is used only
+   after it was read (WORKER.md §3.4); if it cannot be read -> source "____" + warning.
+Digits are English everywhere. Order of objections: 9अ, 9ब, 9क, 9ड; within a kalam by amount.
 
 Amount terms: **गुंतलेली रक्कम** = the total of the transaction / voucher examined; **आक्षेपाधीन रक्कम** = the part held
 irregular (ACH p. 44: whole bill 2,71,275 under objection); **वसूलपात्र रक्कम** = the part to be recovered (ACH p. 46:
-100,106 of 8,32,502). Every figure computed from the documents with the working in `hishob`.
+100,106 of 8,32,502). Every figure computed from the documents with the working in `hishob` (not printed).
 
 ## 2. Checklists (each item: what to check — source)
 ### 2.0 Which code applies
@@ -461,9 +456,9 @@ general checks — all with LIB citations.
 1. Marathi, official style; short sentences, one point each; respectful plural for persons ("यांनी"); figures with
    "रुपये …/-" or "रु. …/-"; dates "दि. 31.03.2020"; office.md §3.2 (the office language forms) applies to
    own text; quotes and the document's own wording stay verbatim.
-2. Facts only from the documents (document + page in brackets); a missing document is stated as the finding; no opinion
+2. Facts only from the documents (document + page kept in spec `sources`, not printed); a missing document is stated as the finding; no opinion
    or motive ("हित जोपासले", "दुरुपयोग होऊ शकतो" — not used); no directions (GR-2023 para 8.3, §0.5).
-3. Every amount is computed: the working in `rakkam.hishob` (quantity x rate, approved vs paid rate, days x penalty
+3. Every amount is computed: the working in `hishob` (quantity x rate, approved vs paid rate, days x penalty
    rate, gross minus deductions, estimate vs MB vs bill); a value the documents do not give = "____" + warning. Never a
    rounded or assumed figure.
 4. Two documents disagree -> both shown with their pages, no choice made, warning (office.md §1.5).

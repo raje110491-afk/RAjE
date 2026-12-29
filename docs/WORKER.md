@@ -101,8 +101,9 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - Inputs = `E.newest(files, ("extra_doc", "template", "office_output"))` (newest version of each name), each
      downloaded (§1) to `E.unique_dst("/tmp/r<run id>", kind, original_name, taken)` = `/tmp/r<run id>/in/<kind>/<name>`
      (`import sys; sys.path.insert(0, 'tools'); import audit_io as E`). `extra_doc` = the uploaded documents;
-     `template` = an objection format the auditor's office uses: then the objections are written into THAT format
-     (office.md §3.1, its layout kept; the audit.md rules on content still apply) instead of the builder's layout.
+     `template` = a format / sample file. The objections are ALWAYS written in the one binding format of audit.md §1
+     (tools/build_audit_objections.py); a template is read for the office's wording only, and its layout is used only when
+     the instruction of this run says so in words.
    - Correction run: the instruction's first task line "बदल करायच्या फाइल्स: <name>, …" (सुधारणा-चॅट) -> only those
      `office_output` files change, everything else of them stays identical, the others are not re-delivered
      (office.md §7). Without that line, a run on a case that already has `office_output` files = a continuation: start
@@ -126,7 +127,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    library) — audit.md §2.0.
 4. **Apply the checklists** (step "माहिती जुळवत आहे"). For each group, every item of audit.md §2 for its document type
    and body type, limited to the run's `topics` (empty = all); for a ZP / PS also to `audit.upvibhag` (empty = all
-   उपविभाग: ZP 12, PS 13, AUDIT_CONTRACT.md) — objections grouped under each उपविभाग heading in the Word file. Each item ->
+   उपविभाग: ZP 12, PS 13, AUDIT_CONTRACT.md) — the उपविभाग is named in the title and opening of its objections (no headings between them). Each item ->
    पूर्ण / त्रुटी / कागदपत्र उपलब्ध नाही, with the document + page that shows it. Amounts: every figure computed from the
    documents (quantity x rate, bill gross minus each deduction, estimate vs MB vs bill, days of delay x penalty rate of
    the agreement) — shown, never guessed.
@@ -136,14 +137,14 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      documents themselves cite and LIB lacks: use a copy uploaded with the documents, else fetch it from the official
      site gr.maharashtra.gov.in (the code-wise URL
      `https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/Marathi/<code>.pdf`) and read the page; still
-     not found -> the objection is drafted from the facts, its `tartud` source is "____", and the warning "पडताळणी
+     not found -> the objection is drafted from the facts, its `sources` entry is "____", and the warning "पडताळणी
      अपूर्ण — आक्षेप <n>: तरतूद '<what>' ग्रंथालयात सापडली नाही" is written. A fetched GR stays in /tmp (never
      committed).
    - Nothing invented: no rule from memory, no amount, date, name or quantity the documents do not carry; a missing
      document is itself the finding ("… सादर करण्यात आलेले नाही"), never an assumed fact.
 5. **Draft the objections** (step "फाइल तयार करत आहे"). One objection per irregularity group, in the format of audit.md
    §1, as `/tmp/r<run id>/work/audit_spec.json` for tools/build_audit_objections.py (schema in its docstring; sample
-   samples/audit/sample_spec.json). Order: कलम 9अ, 9ब, 9क, then 9ड (audit.md §1.3); within a kalam by amount, largest
+   samples/audit/sample_spec.json). Order: कलम 9अ, 9ब, 9क, then 9ड; within a kalam by amount, largest
    first. Language audit.md §3.
 6. **Build** (step "फाइल तयार करत आहे"):
    - Word (docx, always when asked): `python3 tools/build_audit_objections.py /tmp/r<run id>/work/audit_spec.json
@@ -162,7 +163,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      /tmp/r<run id>/work/check.json` until ALL OK; HARD (`FAIL [HARD]`: asked file missing, unreadable, AI trace) ->
      fixed, never delivered (2 attempts; still HARD -> that file left out + warning; nothing at all -> failed); other
      FAIL / WARN after 2 rounds -> warning "पडताळणी अपूर्ण — <file>: <check>: <detail>".
-   - Render page 1 and the summary-table page of the Word file to PNG (`soffice` -> pdf -> pymupdf) and look at them.
+   - Render the first pages and the longest objection of the Word file to PNG (`soffice` -> pdf -> pymupdf) and look at them.
    - **Fresh-read check**: re-read, against the page images, every fact, date, amount, name, quantity and document
      reference of every objection, and every provision quote against its LIB page; recompute every amount; check that
      each checklist item marked त्रुटी has an objection and each objection has its documents. The session may use one background agent given only the spec text, the page images

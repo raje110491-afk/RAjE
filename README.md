@@ -33,8 +33,7 @@ docs/SETUP.md (one message to paste into a Claude Code session on this repositor
 Tools: `build_audit_objections.py` (objections .docx from a JSON spec), `prep_pages.py` (page images + OCR),
 `office_fonts.py` / `office_check.py` / `clean_meta.py` / `font_rule.py` / `ai_words.py` (fonts, metadata, output
 checks), `desk_publish.py` / `desk_sync.py` / `desk_chunks.py` (upload plan and case_files rows for the page),
-`desk_archive.py` (repo archive and restore of page files), `audit_io.py` (input helpers), `marathi_digits.py`
-(optional Devanagari digits).
+`desk_archive.py` (repo archive and restore of page files), `audit_io.py` (input helpers).
 
 Checks: `cd audit-app && npm ci && npm run typecheck && npm run build:artifact && node src/lib/artifact/selftest.mjs &&
 python3 test/audit_e2e.py /tmp/shots`; `python3 tools/build_audit_objections.py samples/audit/sample_spec.json /tmp/x.docx`.

@@ -400,9 +400,16 @@ def clean_office_meta(path, author=None):
     rewrite(path, fn)
 
 
+def is_format(path):
+    from build_audit_objections import is_format as f
+    return f(path)
+
+
 def fix_file(path):
     ext = os.path.splitext(path)[1].lower()
-    if ext == ".docx":
+    if ext == ".docx" and is_format(path):   # the objection format keeps its own fonts (Mangal 11)
+        n = 0; CM.clean_docx(path, fonts=False)
+    elif ext == ".docx":
         n = fix_docx(path); CM.clean_docx(path)
     elif ext == ".xlsx":
         n = fix_xlsx(path); clean_office_meta(path)

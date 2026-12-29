@@ -71,6 +71,8 @@ audit.md refers to (§1, §2, §3, §5, §6, §7). CLAUDE.md applies in full.
    grey / dark blue; the same meaning keeps the same colour on every slide.
 
 ## 5. Fonts (decision 3, all office outputs)
+- EXCEPTION: the objections file of tools/build_audit_objections.py keeps the auditor's format: Mangal 11, digits /
+  English Calibri 11, left aligned (office_fonts / office_check recognise it; audit.md §1).
 - Marathi / Devanagari text: DVOT-SurekhMR. English / Latin text: Times New Roman (the default font for English).
 - Word: the common font rule (tools/font_rule.py; styles, headers, footers too): Marathi text (with its digits / punctuation) DVOT-SurekhMR on all four w:rFonts attributes; English text
   ascii = hAnsi = Times New Roman, cs = eastAsia = DVOT-SurekhMR (a mixed run is split); a digits-only run follows its

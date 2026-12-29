@@ -150,7 +150,11 @@ def check_docx(p, f):
                  f"Marathi text {OF.COMPLEX} on all four)")
     if bad_st:
         P.append(f"{bad_st} style / docDefaults font(s) not per the rule")
-    rec(f, "fonts (Times New Roman + DVOT-SurekhMR)", P)
+    if OF.is_format(p):
+        from build_audit_objections import format_problems
+        rec(f, "objection format (Mangal 11, layout as given)", format_problems(p))
+    else:
+        rec(f, "fonts (Times New Roman + DVOT-SurekhMR)", P)
     words_check(f, "\n".join(text))
     rec(f, "metadata (no tool / AI trace)", CM.docx_meta_problems(p))
 

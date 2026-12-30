@@ -26,8 +26,7 @@ REPO = the local clone of this repository (the folder that holds this file). All
    01_adhiniyam_niyam_sanhita, 02_shasan_nirnay, 03_lekhapariksha_ahwal, 04_margadarshak_sahitya each carry an
    INDEX.tsv; 02_shasan_nirnay also has one folder per विभाग (`<विभाग>/<file>` in its INDEX). `VISHAY_SUCHI.tsv` = condensed
    topic index; `03_lekhapariksha_ahwal/AKSHEP_SUCHI.tsv` + `ocr_text/` = past objections to learn from, never to cite. Use both as
-   audit.md says. Private references are `ref_files` rows on the page (audit.md "Private references"), never committed.
-   The library is read only: never change, commit to or copy its PDFs into `cases/`.
+   audit.md says. The library is read only: never change, commit to or copy its PDFs into `cases/`.
 3. Fonts and OCR: `sh fonts/install_fonts.sh` (must print "tesseract mar installed"; Sakal Marathi for previews).
 4. **No global lock: one session = one run at a time, up to 10 sessions side by side.** Every press on the page fires its own
    session. What a session owns is the RUN it claimed (§2), never the queue. Make this session's token once:

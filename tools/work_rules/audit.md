@@ -98,7 +98,7 @@ What earlier Local Fund audits found on the same kind of transaction: the 51st r
 ## 1. Objection format (binding, owner 29.12.2026)
 The auditor gave ONE format ("2024-2025_607_28192.doc") for every objection file from now on: "font, size, justification
 as it is; this format continues; nothing of your own". tools/build_audit_objections.py IS that format (its docstring
-lists the six tables and the spec); never restyle its output, never add a cover, heading, summary table, quote section,
+lists the six tables and the spec); a table the auditor asks for in a point is built with it too (office.md §8); never restyle its output, never add a cover, heading, summary table, quote section,
 closing line or signature.
 How the format writes (28 objections read):
 1. **Title** names the work / purchase and ends "… अनियमिततेबाबत." / "… खर्चाबाबत."; the summary box repeats it.

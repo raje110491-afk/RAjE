@@ -106,7 +106,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      the finished file and correct what is not met. The `summary` says in one line how many were followed ("विशेष सूचना: 4
      पैकी 4 पाळल्या"); a point that could not be met -> warning "विशेष सूचना <n> पाळता आली नाही — <कारण>". It cannot ask for
      an invented provision, figure or date, nor for anything outside the audit (rules below). Spoken text can hold a wrongly
-     heard word: take the plain meaning; two readings that change the result -> the likelier one + a warning.
+     heard word: take the plain meaning; two readings that change the result -> the likelier one + a warning (office.md §8).
    - Codes of the format = run `audit_codes` {lekhaparikshak, audit_karyalay, hmm_no, hmm_date (dd/mm/yyyy)} -> spec
      `lekhaparikshak`, `audit_karyalay`, `hmm` of every objection; "" or no field -> "____" + one warning.
    - `outputs` ⊆ ["docx", "xlsx", "pdf"] (default ["docx"]; [] = answer only, in the summary); an unknown key -> dropped
@@ -120,7 +120,8 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - Correction run: the instruction's first task line "बदल करायच्या फाइल्स: <name>, …" (सुधारणा-चॅट) -> only those
      `office_output` files change, everything else of them stays identical, the others are not re-delivered
      (office.md §7). A line "आक्षेप क्र. <n>, मजकूर “…”:" (picked on the page's preview; a long passage ends "…") names the
-     passage the words after it are about: change that passage, nothing else. Without the "बदल करायच्या फाइल्स" line, a run on a case that already has `office_output` files = a continuation: start
+     passage the words after it are about: change that passage, nothing else. The words are often dictated: act on
+     their meaning by office.md §8 ("टेबल, 4 रो 3 कॉलम" = draw that table). Without the "बदल करायच्या फाइल्स" line, a run on a case that already has `office_output` files = a continuation: start
      from the newest objections file and keep its objection numbers.
 2. **Read every page** (step "फाइल्स वाचत आहे"). PDF / image -> `python3 tools/prep_pages.py <file>
    /tmp/r<run id>/work/<n>` and read EVERY page image yourself (stamps, signatures, handwritten MB entries, dates,

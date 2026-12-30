@@ -6,7 +6,8 @@ import { useToast } from './Toast';
 
 interface Voice { /** name of the field, for the button */ what: string; value: string; onChange: (v: string) => void; max?: number; /** speech replaces the text (search) */ replace?: boolean; disabled?: boolean; /** just before listening starts */ onStart?: () => void }
 
-function useField({ what, value, onChange, max = 100000, replace, disabled, onStart }: Voice): { typed: (v: string) => void; button: ReactNode; status: ReactNode } {
+/** For a field with its own layout (the chat box): `typed` for its onChange, the button and the status line. */
+export function useVoiceField({ what, value, onChange, max = 100000, replace, disabled, onStart }: Voice): { typed: (v: string) => void; button: ReactNode; status: ReactNode } {
   const toast = useToast();
   const base = useRef('');
   const voice = useVoice(t => {
@@ -29,7 +30,7 @@ function useField({ what, value, onChange, max = 100000, replace, disabled, onSt
 
 type Extra<T> = Omit<T, 'value' | 'onChange' | 'disabled'>;
 export function VoiceInput({ voice, ...rest }: { voice: Voice } & Extra<InputHTMLAttributes<HTMLInputElement>>) {
-  const f = useField(voice);
+  const f = useVoiceField(voice);
   return (
     <div>
       <div className="flex gap-2">
@@ -41,7 +42,7 @@ export function VoiceInput({ voice, ...rest }: { voice: Voice } & Extra<InputHTM
   );
 }
 export function VoiceTextarea({ voice, ...rest }: { voice: Voice } & Extra<TextareaHTMLAttributes<HTMLTextAreaElement>>) {
-  const f = useField(voice);
+  const f = useVoiceField(voice);
   return (
     <div>
       <div className="flex items-start gap-2">

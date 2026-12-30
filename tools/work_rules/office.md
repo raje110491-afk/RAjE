@@ -89,7 +89,7 @@ audit.md refers to (§1, §2, §3, §5, §6, §7). CLAUDE.md applies in full.
 - Metadata blank: title, subject, keywords, comments, category; author / last modified by = env DOC_AUTHOR or empty;
   Application an Office name. tools/office_fonts.py does this; office_check verifies it.
 
-## 7. File names, language, summary
+## 7. File names, language, summary (what an instruction means: §8)
 - One file per asked output type unless the instruction asks for more; `original_name` = a meaningful Marathi (or the
   instruction's) name from the task, e.g. "जिल्हानिहाय_विवरण.xlsx"; the same name as the previous result on a correction
   run (it becomes the next version). No "Office_Output", "final", "v2", dates or ids in the name.
@@ -104,3 +104,34 @@ audit.md refers to (§1, §2, §3, §5, §6, §7). CLAUDE.md applies in full.
 - Run summary (≤ 2000 chars, Marathi): what was produced (file names, sheets / slides, key totals as numbers), or the
   answer itself for `outputs` [], each figure with its source in brackets; then the count of open points. Never a
   figure in the summary that is not in an input or computed by a formula from them.
+
+## 8. What a typed or spoken instruction means (owner 30.12.2026)
+The auditor dictates changes in the सुधारणा-चॅट and the विशेष सूचना. Do what is MEANT; the words of the instruction are never
+written into the file. "टेबल" = draw a real table there, not the word "टेबल".
+1. Write each demand as a row in the run's work folder before touching the file: place (objection no., point, passage) ->
+   action -> size / content -> done.
+2. Words of action (Marathi, English and mixed forms mean the same):
+| Said | Do |
+|---|---|
+| टेबल, तक्ता, सारणी, आराखडा, चौकट | a real Word table (builder: `{"table": [[…], …]}` in `tapshil`; inside a point = `abhipray` entry `[text, {"table": …}, text]`) |
+| रो, ओळ, आडवी ओळ / कॉलम, रकाना, स्तंभ, उभा | rows / columns. "4 रो 3 कॉलम" = exactly 4 rows in all, the heading row included, and 3 columns; "हेडिंग सोडून 4 रो" = 5 |
+| रो / कॉलम वाढवा, जोडा, ॲड; वगळा, डिलीट | change THAT table; its other cells stay |
+| बेरीज, एकूण, टोटल | a last row with the computed total |
+| माहिती भरा, यात … लिहा | the cells filled from the record |
+| नवीन परिच्छेद / मुद्दा / ओळ, पुढे, खाली, वर | a new paragraph / point / line at that place; points renumbered by the builder |
+| एकत्र करा, वेगळे करा, क्रम बदला, थोडक्यात, सविस्तर | the edit itself; no fact, figure or provision lost or added |
+| स्वल्पविराम, पूर्णविराम, कंस, अवतरण चिन्ह (said while dictating a text) | the sign |
+3. "काढा" has two meanings. "टेबल / आराखडा काढा", "तयार करा", "बनवा" where the place has no table = draw it. "काढून टाका", "वगळा",
+   "नको", "डिलीट" = remove. "टेबल काढा" where a table already stands: the rest of the sentence decides (size or headings given
+   = redraw it so); still open -> keep the old one, warning.
+4. Size not said: the columns the matter needs (heading row, अ.क्र. first when there are several items). Headings said = used
+   as said. The data has more items than the rows asked -> the asked size is kept for the items named, or, when that would
+   drop a fact, the rows grow and the summary says so.
+5. Cells come only from the record: a value it lacks = "____" + a warning. An empty table asked for ("रिकामा") stays empty.
+   Existing prose moved into a table is not repeated beside it.
+6. Misheard words: read the sentence with the case at hand (names, amounts and numbers checked against the documents; "रो" /
+   "रोड", "कलम" / "कॉलम", "टेबल" / "ठेवल"). Two readings that change the result -> the likelier one + a warning naming both.
+7. The format's font, size and alignment hold for every table (audit.md §1). A demand it has no place for (colour, bold) ->
+   warning, not a silent change.
+8. Before delivery render the changed pages and look: table present at the asked place, rows x columns counted, text not cut,
+   nothing else changed. The summary names each change: "आक्षेप क्र. 3, मुद्दा 2: 4 रो व 3 कॉलमचा टेबल जोडला".

@@ -29,7 +29,9 @@ SPEC (JSON; "____" = not in the record — never invent a value, a code least of
       "aakshepadhin" | "vasulpatra" | "tatpurti" | "antim": number | "____"   (default 0, as in the format)
       "tapshil": [ str | {"table": [[cell, …], …]} ],          required; opening text and particulars tables
       "abhipray_lead": str,                                    default "यावर लेखापरीक्षणाचे अभिप्राय खालील प्रमाणे आहेत."
-      "abhipray": [str, …],                                    required; one string per point, without its number
+      "abhipray": [str | [str, {"table": …}, …], …],           required; one entry per point, without its number. A list =
+                                                               a point with a table inside it, ONLY when the auditor asked
+                                                               for a table there (office.md §8); it starts with its text
       "sources": [str, …],                                     NOT printed: per point, provision source + document page
       "hishob": [[label, number], …],                          NOT printed: must add up to vasulpatra, else aakshepadhin
       "hmm": {"kramank": str, "dinank": "dd/mm/yyyy"},         default "____"
@@ -177,7 +179,7 @@ def detail(cell, o):
         p = first.pop() if first else cell.add_paragraph()
         add_text(p, text)
 
-    for b in o["tapshil"]:
+    def put(b):
         if isinstance(b, dict):
             if first:
                 first.pop()._element.getparent().remove(cell.paragraphs[0]._element)
@@ -191,8 +193,24 @@ def detail(cell, o):
                 cell._tc.remove(last)
         else:
             para(b)
-    pts = [f"{k}. {re.sub(r'^\s*[0-9०-९]+\s*[.)]\s*', '', x)}" for k, x in enumerate(o["abhipray"], 1)]
-    para("\n".join([o.get("abhipray_lead") or LEAD] + pts))
+    for b in o["tapshil"]:
+        put(b)
+    lines = [o.get("abhipray_lead") or LEAD]   # one paragraph, broken only where a point holds a table
+    for k, x in enumerate(o["abhipray"], 1):
+        head, *rest = [x] if isinstance(x, str) else x
+        lines.append(f"{k}. {re.sub(r'^\s*[0-9०-९]+\s*[.)]\s*', '', head)}")
+        for b in rest:
+            if isinstance(b, dict):
+                if lines:
+                    para("\n".join(lines))
+                    lines = []
+                put(b)
+            else:
+                lines.append(b)
+    if lines:
+        para("\n".join(lines))
+    elif cell._tc[-1].tag != qn("w:p"):
+        cell.add_paragraph()   # Word needs a paragraph at the end of a cell
 
 
 def validate(spec):
@@ -216,10 +234,13 @@ def validate(spec):
         for k in ("tapshil", "abhipray"):
             if o.get(k) and not isinstance(o[k], list):
                 errs.append(f"objection {i}: '{k}' must be a list")
-        for b in o.get("tapshil") or []:
+        pts = o["abhipray"] if isinstance(o.get("abhipray"), list) else []
+        inner = [b for x in pts if isinstance(x, list) for b in x[1:]]
+        for b in list(o.get("tapshil") or []) + inner:
             if isinstance(b, dict) and not (isinstance(b.get("table"), list) and b["table"] and all(isinstance(r, list) and r for r in b["table"])):
-                errs.append(f"objection {i}: a tapshil table needs rows")
-        if any(not isinstance(x, str) or not x.strip() for x in o.get("abhipray") or []):
+                errs.append(f"objection {i}: a table needs rows (a list of cell lists)")
+        texts = [x[0] if isinstance(x, list) and x else x for x in pts] + [b for b in inner if not isinstance(b, dict)]
+        if any(not isinstance(x, str) or not x.strip() for x in texts):
             errs.append(f"objection {i}: an empty abhipray point")
         shown = json.dumps({k: v for k, v in o.items() if k not in ("sources", "hishob")}, ensure_ascii=False)
         own = re.sub(r"“[^”]*”", "", shown)   # quotes stay verbatim

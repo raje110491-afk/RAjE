@@ -18,6 +18,7 @@ import { useToast } from './Toast';
 import { RunNotStarted, useRuns } from './RunProgress';
 import { Chip, Spinner } from './ui';
 import { RepoBadge } from './FetchBanner';
+import { useVoiceField } from './VoiceInput';
 
 const ARTIFACT = import.meta.env.VITE_BACKEND === 'artifact';
 const MAX_CHARS = 4000;
@@ -126,9 +127,10 @@ export default function OfficeChat({ caseId, onChanged, pane, insert }: { caseId
     if (!pane) endRef.current?.scrollIntoView({ block: 'nearest' });
     else if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; // never moves the page itself
   }, [turns.length, latest?.state, pane]);
+  const mic = useVoiceField({ what: 'बदलाचा संदेश', value: text, onChange: setText, max: MAX_CHARS, disabled: !!busy });
   useEffect(() => {
     if (!insert) return;
-    setText(t => `${t.trimEnd()}${t.trim() ? '\n' : ''}${insert.text}`.slice(0, MAX_CHARS));
+    mic.typed(`${text.trimEnd()}${text.trim() ? '\n' : ''}${insert.text}`.slice(0, MAX_CHARS));
     setTargets(s => (s.includes(insert.file) ? s : [...s, insert.file]));
     const id = setTimeout(() => {
       const b = boxRef.current;
@@ -138,7 +140,7 @@ export default function OfficeChat({ caseId, onChanged, pane, insert }: { caseId
       b.scrollTop = b.scrollHeight;
     }, 50);
     return () => clearTimeout(id);
-  }, [insert]);
+  }, [insert]); // eslint-disable-line react-hooks/exhaustive-deps
   const working = !!latest && runActive(latest) && !(ARTIFACT && runNeedsFire(latest));
   const canSend = canWrite && !busy && !working && text.trim().length > 0;
   async function send(e?: FormEvent) {
@@ -224,18 +226,20 @@ export default function OfficeChat({ caseId, onChanged, pane, insert }: { caseId
                 id={`office-msg-${caseId}`}
                 ref={boxRef}
                 className={`block w-full resize-y rounded-xl bg-transparent px-3 py-3 outline-none ${pane ? 'min-h-[96px] text-base' : 'min-h-[130px] text-lg'}`}
-                placeholder="उदा. आक्षेप क्र. 3 मध्ये मोजमाप पुस्तिकेतील नोंदीचा तपशील जोडावा; आक्षेप क्र. 5 वगळावा"
+                placeholder="उदा. आक्षेप क्र. 3 मध्ये 4 रो व 3 कॉलमचा टेबल तयार करावा; आक्षेप क्र. 5 वगळावा"
                 value={text}
                 maxLength={MAX_CHARS}
                 disabled={!!busy}
-                onChange={e => setText(e.target.value)}
+                onChange={e => mic.typed(e.target.value)}
                 onKeyDown={onKey}
                 aria-label="बदलाचा संदेश"
               />
+              <div className="px-3 pb-1">{mic.status}</div>
               <div className="flex flex-wrap items-center gap-2 px-2 pb-2">
                 <button type="button" className="btn-ghost min-h-tap min-w-tap px-2" disabled={!!busy || docs.length >= MAX_FILES} title="फाइल जोडावी" aria-label="फाइल जोडावी" onClick={() => fileRef.current?.click()}>📎</button>
                 <input ref={fileRef} type="file" hidden multiple accept={OFFICE_ACCEPT}
                   onChange={e => { const add = Array.from(e.target.files || []); setDocs(s => [...s, ...add].slice(0, MAX_FILES)); e.target.value = ''; }} />
+                {mic.button}
                 <span className="hidden min-w-0 truncate text-xs text-slate-500 dark:text-slate-400 sm:inline">Enter = पाठवावे • Shift+Enter = नवी ओळ</span>
                 <button className="btn-primary ml-auto" disabled={!canSend}>{busy && <Spinner />} {busy ? 'पाठवत आहे…' : 'कृपया पाठवावे'}</button>
               </div>

@@ -51,7 +51,7 @@ What earlier Local Fund audits found on the same kind of transaction: the 51st r
 - They are examples of what to check and how it is worded. They are NEVER a source: not cited in an objection, no figure, name or
   finding copied from them. A point goes into an objection only when the uploaded records of this body show it.
 - An order or rule named in a past para: find it in VISHAY_SUCHI / INDEX, read the order itself, and quote only from there. Not in LIB ->
-  §4 rule ("____" / run warning). OCR digits are not reliable: never take a number or date from `ocr_text/`.
+  §4 rule ("____" / run warning). OCR digits are not reliable: never take a number or date from `ocr_text/` (`[masked]` = personal / account number removed).
 - The binding format (§1) and the ban on directions (§0.5) win over the wording of the older paras.
 - 49th and 50th reports (2019-20, 2020-21) and the district PRC reports are in lfa_ekatrit/ but not in this index: their text layer is a
   legacy font, so OCR the pages needed.

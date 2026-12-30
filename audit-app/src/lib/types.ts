@@ -25,6 +25,8 @@ export interface RefFile {
   asset_id: string | null; asset_parts: string[] | null;
   /** set when the file is in library/ (its path there; a set of parts: the first) */
   library_path?: string | null; note?: string | null;
+  /** ZIP: number of files in it (null = could not be counted) */
+  zip_files?: number | null;
 }
 export interface CaseFile {
   id: number; case_id: number; kind: string; storage_path: string; original_name: string;

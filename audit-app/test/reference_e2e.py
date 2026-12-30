@@ -6,6 +6,12 @@ exec(src[:src.index("    pg.goto(BASE + '#/new')")] + '''
     big, small = os.path.join(d, 'तपासणी सूची जि.प.pdf'), os.path.join(d, 'शासन निर्णय 2019.pdf')
     open(big, 'wb').write(XREF + os.urandom(1024) * 1024 * 40)   # over 32 MiB: stored in parts
     open(small, 'wb').write(XREF)
+    import zipfile
+    zp, broken = os.path.join(d, 'जि.प. विभागनिहाय GR.zip'), os.path.join(d, 'खराब.zip')
+    with zipfile.ZipFile(zp, 'w') as z:
+        for i in range(130):   # 260 MB, as large as the auditor's own
+            z.writestr(f'विभाग {i % 12}/GR {i}.pdf', os.urandom(1024) * 2048)
+    open(broken, 'wb').write(b'PK' + b'0' * 5000)
     pg.goto(BASE + '#/')
     pg.get_by_role('link', name='संदर्भ साहित्य').locator('visible=true').first.click()
     pg.get_by_role('heading', name='संदर्भ साहित्य', exact=True).wait_for()
@@ -27,6 +33,14 @@ exec(src[:src.index("    pg.goto(BASE + '#/new')")] + '''
     pg.get_by_role('button', name='पेजवरून काढा — शासन निर्णय 2019.pdf').click()
     pg.get_by_role('dialog').get_by_role('button', name='काढा', exact=True).click()
     pg.get_by_role('heading', name='अपलोड केलेले साहित्य (1)').wait_for()
+    pg.locator('input[type=file]').first.set_input_files([broken, zp])
+    pg.get_by_role('button', name='अपलोड करा', exact=True).click()
+    pg.get_by_text('ZIP मध्ये 130 फाइल्स').wait_for(timeout=60000)
+    pg.get_by_text('1 फाइल्स अपलोड झाल्या नाहीत').wait_for()
+    pg.wait_for_timeout(300); shot('ref-3')
+    n = pg.evaluate("""async () => { const s = window.__mock.store, r = [...s.values()].find(v => v.zip_files); let n = 0;
+      for (const id of r.asset_parts) n += atob(await window.__mock.blobs.get(id).blob.text()).length; return [n, r.size_bytes] }""")
+    check('the ZIP is stored whole', n[0] == n[1] == os.path.getsize(zp), str(n))
     check('no horizontal scroll', hs())
     check('no console errors', not errors, str(errors)[:300])
     b.close()

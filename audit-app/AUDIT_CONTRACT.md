@@ -65,10 +65,13 @@ The README's own values are still accepted and shown as aliases: `अभ्य�
 
 ## Reference documents (संदर्भ साहित्य, page /reference)
 `ref_files/<id>` = `{id, kind, body_type, original_name, size_bytes, content_type, asset_id | asset_parts, storage_path, uploaded_by,
-created_at, library_path, note}`. `kind`: `gr`, `act`, `code`, `checklist`, `other`; `body_type`: an AUDIT_BODY_TYPES id or "" = all bodies.
+created_at, library_path, note, zip_files}`. `kind`: `gr`, `act`, `code`, `checklist`, `other`; `body_type`: an AUDIT_BODY_TYPES id or "" = all bodies.
 Bytes are stored as for case_files (one asset, or base64 text parts of 3 MB in order). No case, no run, no worker firing.
 Intake into `library/` is done by the owner's own session, on the owner's word, never by a worker: join the bytes, compare sha256 with
 the library (a duplicate is not added: `library_path` = the existing file, `note` says so), read it, split a file over 95 MB
 (GitHub refuses 100 MB), add it under the matching subfolder and to its INDEX, commit, push; then set `library_path` (and `note`).
 The page removes the bytes of a row on the owner's click; a row with `library_path` stays without them.
+A ZIP (`application/zip`, `zip_files` = files inside) is stored whole. At the intake it is opened in a new empty directory (paths that
+leave it refused, inner ZIPs opened too); each file inside is handled as above, its folder names (the विभाग) kept in the library path and
+INDEX; `library_path` = the folder, `note` = how many added / already there / unreadable.
 A worker does not read `ref_files`: it uses `library/` only.

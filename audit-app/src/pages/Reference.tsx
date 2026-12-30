@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, humanError } from '../lib/api';
 import { artifactRefUpload } from '../lib/artifact/api';
 import { uploadProblem } from '../lib/office';
-import { UPLOAD_TOTAL_MB } from '../lib/limits';
+import { UPLOAD_MAX_MB } from '../lib/limits';
 import { useCanWrite } from '../lib/auth';
 import { AUDIT_BODY_TYPES, auditBodyOf, REF_KINDS } from '../lib/constants';
 import { fmtBytes, fmtDate } from '../lib/format';
@@ -15,7 +15,7 @@ import { Chip, Empty, Field, Modal, Progress, Section, Spinner } from '../compon
 import { FilePick } from './OfficeWork';
 
 const MAX = 100;
-const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.tif,.tiff';
+const ACCEPT = '.zip,.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.tif,.tiff';
 const ALL_BODIES = 'सर्व संस्था';
 
 export default function Reference() {
@@ -43,21 +43,23 @@ export default function Reference() {
     if (!files.length) return toast('कृपया फाइल्स निवडाव्यात.', 'err');
     setBusy(true);
     let done = 0, same = 0;
+    const left: File[] = [];
+    let why = '';
     try {
-      const problem = await uploadProblem(files);
+      const problem = await uploadProblem(files, Infinity); // only the free space of the page limits them together
       if (problem) { toast(problem, 'err'); return; }
-      for (const f of files) {
-        const at = { n: done + 1, of: files.length, name: f.name };
+      for (const [i, f] of files.entries()) {
+        const at = { n: i + 1, of: files.length, name: f.name };
         setProg({ ...at, pct: 0 });
-        const r = await artifactRefUpload(kind, body, f, pct => setProg({ ...at, pct }));
-        if (r.duplicate) same++;
-        done++;
+        try {
+          const r = await artifactRefUpload(kind, body, f, pct => setProg({ ...at, pct }));
+          if (r.duplicate) same++; else done++;
+        } catch (err) { left.push(f); why ||= `${f.name}: ${humanError(err)}`; } // the others go on
       }
-      toast(`${done - same} फाइल्स अपलोड झाल्या.${same ? ` ${same} फाइल्स आधीच असल्याने पुन्हा घेतल्या नाहीत.` : ''}`);
-    } catch (err) {
-      toast(`${done ? `${done} फाइल्स झाल्या; पुढील फाइल अपलोड झाली नाही. ` : ''}${humanError(err)}`, 'err');
-    } finally {
-      setFiles(l => l.slice(done)); // what is left can be sent again
+      setFiles(left);
+      if (done || same) toast(`${done} फाइल्स अपलोड झाल्या.${same ? ` ${same} फाइल्स आधीच असल्याने पुन्हा घेतल्या नाहीत.` : ''}`);
+      if (left.length) toast(`${left.length} फाइल्स अपलोड झाल्या नाहीत; त्या यादीत राहिल्या आहेत. ${why}`, 'err');
+    } catch (err) { toast(humanError(err), 'err'); } finally {
       setProg(null);
       setBusy(false);
       void load();
@@ -77,7 +79,7 @@ export default function Reference() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold">संदर्भ साहित्य</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300">शासन निर्णय, अधिनियम, लेखासंहिता व तपासणी सूची येथे अपलोड कराव्यात. यातून लेखापरीक्षण सुरू होत नाही.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-300">शासन निर्णय, अधिनियम, लेखासंहिता व तपासणी सूची येथे अपलोड कराव्यात. ZIP फाइलही थेट अपलोड करता येते. यातून लेखापरीक्षण सुरू होत नाही.</p>
       </div>
       {canWrite && (
         <Section title="📎 अपलोड करा">
@@ -96,7 +98,7 @@ export default function Reference() {
                 </select>
               </Field>
             </fieldset>
-            {!busy && <FilePick label="फाइल्स" hint={`PDF, Word, Excel, JPG, PNG, TIF — एका वेळी जास्तीत जास्त ${MAX} फाइल्स, एकूण ${UPLOAD_TOTAL_MB} MB पर्यंत.`} files={files} onChange={setFiles} max={MAX} accept={ACCEPT} />}
+            {!busy && <FilePick label="फाइल्स" hint={`ZIP, PDF, Word, Excel, JPG, PNG, TIF — प्रत्येक फाइल ${UPLOAD_MAX_MB} MB पर्यंत, एका वेळी जास्तीत जास्त ${MAX} फाइल्स. ZIP मधील सर्व फाइल्स व विभागनिहाय फोल्डर तसेच घेतले जातील.`} files={files} onChange={setFiles} max={MAX} accept={ACCEPT} />}
             {prog && (
               <div role="status" className="space-y-1 text-sm">
                 <div className="break-all">{prog.n}/{prog.of} — {prog.name}</div>
@@ -117,7 +119,7 @@ export default function Reference() {
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div className="min-w-[12rem] flex-1">
                     <div className="break-all font-semibold">{r.original_name}</div>
-                    <div className="text-sm text-slate-500 dark:text-slate-400">{REF_KINDS.find(k => k.id === r.kind)?.label} • {r.body_type ? auditBodyOf(r.body_type)?.label : ALL_BODIES} • {fmtBytes(r.size_bytes)} • {fmtDate(r.created_at)}</div>
+                    <div className="text-sm text-slate-500 dark:text-slate-400">{REF_KINDS.find(k => k.id === r.kind)?.label} • {r.body_type ? auditBodyOf(r.body_type)?.label : ALL_BODIES} • {fmtBytes(r.size_bytes)}{r.zip_files ? ` • ZIP मध्ये ${r.zip_files} फाइल्स` : ''} • {fmtDate(r.created_at)}</div>
                     {r.note && <div className="text-sm">{r.note}</div>}
                   </div>
                   <Chip tone={r.library_path ? 'green' : 'amber'}>{r.library_path ? 'ग्रंथालयात आहे' : 'ग्रंथालयात ठेवणे बाकी'}</Chip>

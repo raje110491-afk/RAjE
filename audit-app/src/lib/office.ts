@@ -5,10 +5,10 @@ import type { CaseFile, Run } from './types';
 import { UPLOAD_MAX_BYTES, UPLOAD_MAX_MB, UPLOAD_TOTAL_BYTES, UPLOAD_TOTAL_MB } from './limits';
 
 /** Why these files cannot be uploaded together (Marathi), or null. Asked before anything is stored. */
-export async function uploadProblem(files: File[]): Promise<string | null> {
+export async function uploadProblem(files: File[], total = UPLOAD_TOTAL_BYTES): Promise<string | null> {
   const big = files.find(f => f.size > UPLOAD_MAX_BYTES);
   if (big) return `${big.name}: फाइल ${UPLOAD_MAX_MB} MB पेक्षा मोठी आहे. कृपया लहान फाइल निवडावी, ही विनंती.`;
-  if (files.reduce((s, f) => s + f.size, 0) > UPLOAD_TOTAL_BYTES) return `निवडलेल्या फाइल्स एकूण ${UPLOAD_TOTAL_MB} MB पेक्षा जास्त आहेत. कृपया काही फाइल्स वगळून नंतर स्वतंत्र अपलोड कराव्यात, ही विनंती.`;
+  if (files.reduce((s, f) => s + f.size, 0) > total) return `निवडलेल्या फाइल्स एकूण ${UPLOAD_TOTAL_MB} MB पेक्षा जास्त आहेत. कृपया काही फाइल्स वगळून नंतर स्वतंत्र अपलोड कराव्यात, ही विनंती.`;
   const short = await uploadShortage(files).catch(() => 0);
   return short > 0 ? `पानावरील फाइल-साठ्यात या फाइल्ससाठी सुमारे ${Math.ceil(short / 1048576)} MB जागा कमी आहे. कृपया 'जागा रिकामी करा' मधून नको असलेल्या फाइल्स काढाव्यात किंवा कमी फाइल्स निवडाव्यात, ही विनंती.` : null;
 }

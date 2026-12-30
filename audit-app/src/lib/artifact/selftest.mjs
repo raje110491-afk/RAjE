@@ -797,6 +797,7 @@ await t('a failed case is deleted: files and assets gone, the number never reuse
   assert.ok(await api('/api/run', { body: { case_id: c.id, instructions: 'x', outputs: ['docx'] } }).catch(e => e) instanceof Error);
 });
 
+const ZIPS = { ok: 'UEsDBBQAAAgAAI0knl0AAAAAAAAAAAAAAAAmAAAA4KSs4KS+4KSC4KSn4KSV4KS+4KSuIOCkteCkv+CkreCkvuCkly9QSwMEFAAACAAAjSSeXaZry37IAAAAyAAAAC0AAADgpKzgpL7gpILgpKfgpJXgpL7gpK4g4KS14KS/4KSt4KS+4KSXL0dSMS5wZGZ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eFBLAwQUAAAIAACNJJ5dyGVCfcgAAADIAAAAKgAAAOCkhuCksOCli+Ckl+CljeCkryDgpLXgpL/gpK3gpL7gpJcvR1IyLnBkZnl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5UEsBAhQDFAAACAAAjSSeXQAAAAAAAAAAAAAAACYAAAAAAAAAAAAQAP1BAAAAAOCkrOCkvuCkguCkp+CkleCkvuCkriDgpLXgpL/gpK3gpL7gpJcvUEsBAhQDFAAACAAAjSSeXaZry37IAAAAyAAAAC0AAAAAAAAAAAAAAIABRAAAAOCkrOCkvuCkguCkp+CkleCkvuCkriDgpLXgpL/gpK3gpL7gpJcvR1IxLnBkZlBLAQIUAxQAAAgAAI0knl3IZUJ9yAAAAMgAAAAqAAAAAAAAAAAAAACAAVcBAADgpIbgpLDgpYvgpJfgpY3gpK8g4KS14KS/4KSt4KS+4KSXL0dSMi5wZGZQSwUGAAAAAAMAAwAHAQAAZwIAAAAA', locked: 'UEsDBBQAAAgAAI0knl0AAAAAAAAAAAAAAAAmAAAA4KSs4KS+4KSC4KSn4KSV4KS+4KSuIOCkteCkv+CkreCkvuCkly9QSwMEFAAACAAAjSSeXaZry37IAAAAyAAAAC0AAADgpKzgpL7gpILgpKfgpJXgpL7gpK4g4KS14KS/4KSt4KS+4KSXL0dSMS5wZGZ4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eFBLAwQUAAAIAACNJJ5dyGVCfcgAAADIAAAAKgAAAOCkhuCksOCli+Ckl+CljeCkryDgpLXgpL/gpK3gpL7gpJcvR1IyLnBkZnl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5UEsBAhQDFAABCAAAjSSeXQAAAAAAAAAAAAAAACYAAAAAAAAAAAAQAP1BAAAAAOCkrOCkvuCkguCkp+CkleCkvuCkriDgpLXgpL/gpK3gpL7gpJcvUEsBAhQDFAABCAAAjSSeXaZry37IAAAAyAAAAC0AAAAAAAAAAAAAAIABRAAAAOCkrOCkvuCkguCkp+CkleCkvuCkriDgpLXgpL/gpK3gpL7gpJcvR1IxLnBkZlBLAQIUAxQAAQgAAI0knl3IZUJ9yAAAAMgAAAAqAAAAAAAAAAAAAACAAVcBAADgpIbgpLDgpYvgpJfgpY3gpK8g4KS14KS/4KSt4KS+4KSXL0dSMi5wZGZQSwUGAAAAAAMAAwAHAQAAZwIAAAAA' };
 await t('reference documents: stored without a case or run, duplicate skipped, removal keeps a library row', async () => {
   const runs0 = [...store.keys()].filter(k => k.startsWith('runs/') || k.startsWith('cases/')).length;
   const file = () => new File([pdfOf(100)], 'GR.pdf');
@@ -804,6 +805,15 @@ await t('reference documents: stored without a case or run, duplicate skipped, r
   assert.equal((await artifactRefUpload('gr', '', file())).duplicate, true);
   await assert.rejects(artifactRefUpload('x', '', file()));
   await assert.rejects(artifactRefUpload('gr', '', new File(['zz'], 'a.zip')));
+  let zn = 0;
+  const z = b => new File([Buffer.from(b, 'base64')], `विभाग ${++zn}.zip`);
+  const okZip = ZIPS.ok, zr = await artifactRefUpload('gr', 'zp', z(okZip));
+  assert.equal(store.get(`ref_files/${zr.id}`).zip_files, 2);
+  const n0 = blobs.size;
+  await rejects(artifactRefUpload('gr', '', z(Buffer.from(okZip, 'base64').subarray(0, 150).toString('base64'))), 400, 'ही ZIP फाइल उघडता येत नाही (अपूर्ण किंवा खराब). कृपया ती संगणकावर उघडते का ते तपासून पुन्हा निवडावी, ही विनंती.');
+  await rejects(artifactRefUpload('gr', '', z(ZIPS.locked)), 400, 'या ZIP फाइलला पासवर्ड आहे. कृपया पासवर्ड काढून पुन्हा निवडावी, ही विनंती.');
+  assert.equal(blobs.size, n0);
+  await api(`/api/refs/${zr.id}`, { method: 'DELETE' });
   const row = store.get(`ref_files/${a.id}`);
   assert.ok(blobs.has(row.asset_id) && row.body_type === 'npr' && row.library_path === null);
   assert.equal([...store.keys()].filter(k => k.startsWith('runs/') || k.startsWith('cases/')).length, runs0);

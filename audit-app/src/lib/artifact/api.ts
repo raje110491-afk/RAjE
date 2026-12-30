@@ -46,7 +46,7 @@ const UPLOAD_TYPES: Record<string, string> = { '.pdf': 'application/pdf', '.doc'
   '.csv': 'text/csv', '.ppt': 'application/vnd.ms-powerpoint',
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation', '.txt': 'text/plain' };
 const BAD_OFFICE_FILE_TYPE = 'हा फाइल-प्रकार स्वीकारता येत नाही. कृपया PDF, Word, Excel, CSV, PPT, TXT किंवा प्रतिमा फाइल जोडावी, ही विनंती.';
-const BAD_REF_FILE = 'हा फाइल-प्रकार स्वीकारता येत नाही. कृपया PDF, Word, Excel किंवा प्रतिमा (JPG / PNG / TIF) फाइल जोडावी, ही विनंती.';
+const BAD_REF_FILE = 'हा फाइल-प्रकार स्वीकारता येत नाही. कृपया ZIP, PDF, Word, Excel किंवा प्रतिमा (JPG / PNG / TIF) फाइल जोडावी, ही विनंती.';
 const BAD_FILE_TYPE = 'हा फाइल-प्रकार स्वीकारता येत नाही. कृपया PDF, Word (DOC / DOCX) किंवा प्रतिमा (JPG / PNG / TIF) फाइल जोडावी, ही विनंती.';
 const CLOSED_STAGE = 'बंद';
 const CASE_CLOSED = 'हे प्रकरण बंद आहे. प्रक्रिया सुरू करण्यापूर्वी कृपया प्रकरणाचा टप्पा बदलावा, ही विनंती.';
@@ -905,8 +905,32 @@ async function artifactUploadRaw(caseId: number, kind: string, file: File, onPro
 }
 
 // ---------- संदर्भ साहित्य: reference documents (ref_files/<id>), no case and no run ----------
-const REF_EXT = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
-/** Stores one reference document. The same name and size already there = not stored again (`duplicate`). */
+const REF_EXT = ['.zip', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
+const BAD_ZIP = 'ही ZIP फाइल उघडता येत नाही (अपूर्ण किंवा खराब). कृपया ती संगणकावर उघडते का ते तपासून पुन्हा निवडावी, ही विनंती.';
+const LOCKED_ZIP = 'या ZIP फाइलला पासवर्ड आहे. कृपया पासवर्ड काढून पुन्हा निवडावी, ही विनंती.';
+/** Number of files in a ZIP, from its central directory (only the end of the file is read). A damaged or a password
+ *  protected ZIP is refused before anything is stored; ZIP64 = null (not counted). */
+export async function zipCount(file: Blob): Promise<number | null> {
+  const from = Math.max(0, file.size - 65557);
+  const end = new DataView(await file.slice(from).arrayBuffer());
+  let e = end.byteLength - 22;
+  while (e >= 0 && end.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) return bad(BAD_ZIP);
+  const total = end.getUint16(e + 10, true), size = end.getUint32(e + 12, true), at = end.getUint32(e + 16, true);
+  if (total === 0xffff || size === 0xffffffff || at === 0xffffffff) return null;
+  if (at + size > file.size) return bad(BAD_ZIP);
+  const dir = new DataView(await file.slice(at, at + size).arrayBuffer());
+  let n = 0;
+  for (let i = 0, p = 0; i < total; i++) {
+    if (p + 46 > dir.byteLength || dir.getUint32(p, true) !== 0x02014b50) return bad(BAD_ZIP);
+    if (dir.getUint16(p + 8, true) & 1) return bad(LOCKED_ZIP);
+    const name = dir.getUint16(p + 28, true);
+    if (name && dir.getUint8(p + 46 + name - 1) !== 0x2f) n++; // a name ending "/" is a folder
+    p += 46 + name + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
+  }
+  return n || bad(BAD_ZIP);
+}
+/** Stores one reference document or a ZIP of them (kept whole, with its folders; opened at the intake). The same name and size already there = not stored again (`duplicate`). */
 export const artifactRefUpload = guard(artifactRefUploadRaw);
 async function artifactRefUploadRaw(kind: string, bodyType: string, file: File, onProgress?: (pct: number) => void): Promise<{ id: number; duplicate?: boolean }> {
   const v = await viewer();
@@ -915,12 +939,14 @@ async function artifactRefUploadRaw(kind: string, bodyType: string, file: File, 
   if (!REF_KINDS.some(k => k.id === kind) || (bodyType && !auditBodyOf(bodyType)) || !name || /[\\/]/.test(name)) bad('kind, body_type, name required');
   if (file.size > MAX_UPLOAD) bad(`file over ${UPLOAD_MAX_MB} MB`, 413);
   const ext = (/\.[A-Za-z0-9]{1,8}$/.exec(name) || [''])[0].toLowerCase();
-  if (!REF_EXT.includes(ext) || !magicOk(ext, new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) bad(BAD_REF_FILE);
+  if (!REF_EXT.includes(ext) || !magicOk(ext === '.zip' ? '.docx' : ext, new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) bad(BAD_REF_FILE);
   const same = (await listRows('ref_files')).find(r => r.original_name === name && Number(r.size_bytes) === file.size);
   if (same) return { id: Number(same.id), duplicate: true };
-  const stored = await storeWithRoom(file, UPLOAD_TYPES[ext], onProgress);
+  const zip = ext === '.zip' ? { zip_files: await zipCount(file) } : {};
+  const ctype = ext === '.zip' ? 'application/zip' : UPLOAD_TYPES[ext];
+  const stored = await storeWithRoom(file, ctype, onProgress);
   bumpStorage();
-  const f = await insertRow('ref_files', { kind, body_type: bodyType, original_name: name, uploaded_by: await me(), ...stored, content_type: UPLOAD_TYPES[ext], size_bytes: file.size });
+  const f = await insertRow('ref_files', { kind, body_type: bodyType, original_name: name, uploaded_by: await me(), ...stored, ...zip, content_type: ctype, size_bytes: file.size });
   onProgress?.(100);
   return { id: Number(f.id) };
 }

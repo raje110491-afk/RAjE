@@ -108,6 +108,6 @@
     store.set(`cases/${caseId}`, { ...c, stage: 'मसुदा तयार', updated_at: now });
     notify('cases');
   }
-  window.__mock = { store, mcpCalls, finishRun, dump: () => Object.fromEntries([...store.entries()].map(([k, v]) => [k, clone(v)])) };
+  window.__mock = { store, blobs, mcpCalls, finishRun, dump: () => Object.fromEntries([...store.entries()].map(([k, v]) => [k, clone(v)])) };
   window.claude = { use: async n => caps[n] ?? null };
 })();

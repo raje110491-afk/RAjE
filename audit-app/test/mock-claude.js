@@ -79,13 +79,17 @@
     },
   };
   // voice typing: the browser's recognition and the dictation capability
-  window.__speech = { lang: '', fail: '' };
+  window.__speech = { lang: '', fail: '', starts: 0, say: null }; // the first recognition ends after its phrase, later ones after silence
   window.SpeechRecognition = window.webkitSpeechRecognition = class {
     start() {
-      window.__speech.lang = this.lang;
-      const say = (t, isFinal) => this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal })] });
-      if (window.__speech.fail) setTimeout(() => { this.onerror({ error: window.__speech.fail }); this.onend(); }, 50);
-      else { setTimeout(() => say('अमरावती', false), 700); setTimeout(() => { say('अमरावती 2024.', true); this.onend(); }, 900); }
+      const sp = window.__speech;
+      sp.lang = this.lang;
+      const say = t => this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] });
+      sp.say = say;
+      const n = ++sp.starts;
+      if (sp.fail) setTimeout(() => { this.onerror({ error: sp.fail }); this.onend(); }, 50);
+      else if (n === 1) { setTimeout(() => say('अमरावती'), 700); setTimeout(() => { say('अमरावती 2024.'); this.onend(); }, 900); }
+      else if (n === 2) setTimeout(() => { this.onerror({ error: 'no-speech' }); this.onend(); }, 300);
     }
     stop() { this.onend(); }
     abort() {}

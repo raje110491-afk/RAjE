@@ -72,6 +72,7 @@ export function SpaceButton({ className = 'btn-ghost' }: { className?: string })
     </button>
   );
 }
+const keyOf = (f: StoredFile) => `${f.ref ? 'r' : 'c'}${f.id}`; // the two tables have their own ids
 const size = (b: number) => (b >= MB / 10 ? `${(b / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 /** Files stored on the page, biggest first: pick, confirm, remove (POST /api/storage/remove). */
@@ -80,7 +81,7 @@ export function SpaceDialog() {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<StoredFile[] | null>(null);
   const [err, setErr] = useState('');
-  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -93,13 +94,14 @@ export function SpaceDialog() {
     return () => window.removeEventListener(OPEN_SPACE, f);
   }, [load]);
   const free = (list || []).filter(f => !f.busy);
-  const picked = free.filter(f => sel.has(f.id));
+  const picked = free.filter(f => sel.has(keyOf(f)));
+  const saved = free.filter(f => f.archived);
   const lost = picked.filter(f => !f.archived).length;
-  const pick = (ids: number[]) => { setSel(new Set(ids)); setSure(false); };
+  const pick = (ids: string[]) => { setSel(new Set(ids)); setSure(false); };
   async function remove() {
     setBusy(true);
     try {
-      const r = await api<Removed>('/api/storage/remove', { method: 'POST', body: { ids: picked.map(f => f.id) } });
+      const r = await api<Removed>('/api/storage/remove', { method: 'POST', body: { ids: picked.filter(f => !f.ref).map(f => f.id), refs: picked.filter(f => f.ref).map(f => f.id) } });
       toast(`${r.removed} फाइल्स काढल्या; ${size(r.freed_bytes)} जागा रिकामी झाली.${r.skipped_busy ? ` ${r.skipped_busy} फाइल्सच्या प्रकरणांचे काम चालू असल्याने त्या ठेवल्या.` : ''}${r.incomplete ? ` ${r.incomplete} फाइल्सची जागा पूर्ण रिकामी झाली नाही.` : ''}`, r.incomplete ? 'err' : 'ok');
     } catch (e) {
       toast(humanError(e), 'err');
@@ -114,21 +116,22 @@ export function SpaceDialog() {
         <p>पानावर एकही फाइल साठवलेली नाही.</p>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm">काढायच्या फाइल्स निवडाव्यात. <b>"कायमची जाईल"</b> असे लिहिलेली फाइल परत मिळणार नाही; "रेपोत प्रत आहे" ती उघडल्यावर परत येते.</p>
+          <p className="text-sm">काढायच्या फाइल्स निवडाव्यात. <b>"कायमची जाईल"</b> असे लिहिलेली फाइल परत मिळणार नाही; "रेपोत प्रत आहे" ती उघडल्यावर परत येते. "ग्रंथालयात जतन आहे" त्या संदर्भ साहित्याची पानावरील मूळ प्रत जाईल; ग्रंथालयातील प्रत लेखापरीक्षणासाठी कायम राहील.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-ghost" disabled={busy || !free.length} onClick={() => pick(free.map(f => f.id))}>सर्व निवडा</button>
+            <button type="button" className="btn-ghost" disabled={busy || !saved.length} onClick={() => pick(saved.map(keyOf))}>जतन असलेल्या निवडा</button>
+            <button type="button" className="btn-ghost" disabled={busy || !free.length} onClick={() => pick(free.map(keyOf))}>सर्व निवडा</button>
             <button type="button" className="btn-ghost" disabled={busy || !sel.size} onClick={() => pick([])}>निवड रद्द करा</button>
           </div>
           <ul className="max-h-[42vh] divide-y divide-slate-200 overflow-auto rounded-lg border border-slate-200 dark:divide-navy-800 dark:border-navy-800">
             {list.map(f => (
-              <li key={f.id}>
+              <li key={keyOf(f)}>
                 <label className={`flex min-h-tap items-start gap-3 px-3 py-2 text-sm ${f.busy ? 'opacity-60' : 'cursor-pointer'}`}>
-                  <input type="checkbox" className="mt-1" disabled={busy || f.busy} checked={!f.busy && sel.has(f.id)}
-                    onChange={() => pick(sel.has(f.id) ? [...sel].filter(x => x !== f.id) : [...sel, f.id])} />
+                  <input type="checkbox" className="mt-1" disabled={busy || f.busy} checked={!f.busy && sel.has(keyOf(f))}
+                    onChange={() => pick(sel.has(keyOf(f)) ? [...sel].filter(x => x !== keyOf(f)) : [...sel, keyOf(f)])} />
                   <span className="min-w-0 flex-1">
                     <span className="block break-all font-semibold">{f.name}{f.version > 1 ? ` (आवृत्ती ${f.version})` : ''}</span>
-                    <span className="block break-words text-slate-500 dark:text-slate-400">{f.output ? 'तयार फाइल' : 'जोडलेले कागदपत्र'} • {f.case_title}</span>
-                    <span className="block">{f.busy ? 'काम चालू आहे — आत्ता काढता येणार नाही' : f.archived ? 'रेपोत प्रत आहे' : 'कायमची जाईल'}</span>
+                    <span className="block break-words text-slate-500 dark:text-slate-400">{f.ref ? `संदर्भ साहित्य${f.note ? ` • ${f.note}` : ''}` : `${f.output ? 'तयार फाइल' : 'जोडलेले कागदपत्र'} • ${f.case_title}`}</span>
+                    <span className="block">{f.busy ? 'काम चालू आहे — आत्ता काढता येणार नाही' : f.archived ? (f.ref ? 'ग्रंथालयात जतन आहे' : 'रेपोत प्रत आहे') : 'कायमची जाईल'}</span>
                   </span>
                   <span className="shrink-0 font-semibold tabular-nums">{size(f.bytes)}</span>
                 </label>
@@ -160,7 +163,7 @@ export function StorageBanner({ u }: { u: Usage | null }) {
   return (
     <div className={`no-print mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-2.5 ${u.pct > 90 ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-900/30 dark:text-red-100' : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-100'}`} role="status">
       <span className="font-bold tabular-nums">⚠ फाइल-साठा {Math.round(u.pct)}% भरला ({mb(u.bytes)} / {mb(u.maxBytes)} MB)</span>
-      <span className="text-sm">रेपोत नको असलेल्या फाइल्स पानावरून काढता येतील.</span>
+      <span className="text-sm">नको असलेल्या फाइल्स पानावरून काढता येतील; रेपोत किंवा ग्रंथालयात जतन असलेली प्रत कायम राहील.</span>
       <SpaceButton className="btn-primary min-h-tap" />
     </div>
   );

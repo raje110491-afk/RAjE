@@ -168,7 +168,10 @@ page's share menu); setup; stuck-run sweep; monthly budget / settings gates; `/a
   view: a read-only viewer).
 * `GET /api/storage/files` → files stored on the page, biggest first; `POST /api/storage/remove` {ids} → the "जागा रिकामी करा"
   dialog's confirmed removal: an archived file is evicted (above); any other file is deleted for good (row, then assets, then
-  `activity` `file_deleted {file_id, bytes, kind, name, version}`); files of a case with an active run are skipped.
+  `activity` `file_deleted {file_id, bytes, kind, name, version}`); files of a case with an active run are skipped. The list
+  also has the `ref_files` stored on the page (`ref: true`, own ids, removed with `{refs: [ids]}`): assets first, then the
+  row — kept without pointers when `library_path` is set, else deleted; assets refused by the platform = the row and its
+  pointers stay, so the file is still listed and can be removed again. Automatic eviction never touches `ref_files`.
 * `POST /api/storage/free` {} → `{freed_bytes, evicted, skipped_busy, usage}` (eviction above, target 60 %).
 * `POST /api/gr/request`, opening an unstored GR: a `done` request is re-opened as `pending` (the file is checked first).
 

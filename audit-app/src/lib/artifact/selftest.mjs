@@ -113,6 +113,7 @@ let saveReject = null;
 const who = { id: 'u-owner', name: 'Owner', email: 'owner@example.org', isOwner: true, canWrite: true };
 let assetMax = 1e12;                 // fake asset quota (bytes)
 const assetDeletes = [];
+const deleteRejects = [];           // rejections for the next asset deletes
 const uploadRejects = [];           // rejections for the next asset uploads
 const usedBytes = () => [...blobs.values()].reduce((a, b) => a + b.bytes.length, 0);
 const caps = {
@@ -125,7 +126,7 @@ const caps = {
     },
     list: async () => ({ assets: [...blobs.entries()].map(([id, b]) => ({ id, url: `/_blob/${id}`, contentType: b.type, sizeBytes: b.bytes.length, createdAt: b.at || '' })),
       usage: { files: blobs.size, bytes: usedBytes(), maxFiles: 1000, maxBytes: assetMax } }),
-    delete: async id => { assetDeletes.push(id); writes.push(`asset:${id}`); return { deleted: blobs.delete(id) }; },
+    delete: async id => { if (deleteRejects.length) throw deleteRejects.shift(); assetDeletes.push(id); writes.push(`asset:${id}`); return { deleted: blobs.delete(id) }; },
   },
   downloads: { save: async r => { if (saveReject) throw saveReject; saves.push(r); return { status: 'saved' }; } },
   mcp: { callTool: async (server, tool, input) => { mcpCalls.push({ server, tool, input }); if (mcpReject) throw mcpReject; return { payload: { ok: true } }; } },
@@ -821,6 +822,38 @@ await t('reference documents: stored without a case or run, duplicate skipped, r
   await api(`/api/refs/${a.id}`, { method: 'DELETE' });
   assert.ok(!blobs.has(row.asset_id) && store.get(`ref_files/${a.id}`).library_path);
   assert.equal((await api('/api/refs')).length, 1);
+  assert.equal(store.get(`ref_files/${a.id}`).storage_path, null);
+});
+
+await t('जागा रिकामी करा lists and removes reference documents; the library row and the other data stay', async () => {
+  const lib = await artifactRefUpload('gr', '', new File([pdfOf(700)], 'ग्रंथालय.pdf'));
+  const own = await artifactRefUpload('gr', '', new File([pdfOf(800)], 'बाकी.pdf'));
+  const parts = [1, 2, 3].map(i => `refpart${i}`);
+  for (const id of parts) blobs.set(id, { ...blobs.get(store.get(`ref_files/${own.id}`).asset_id) });
+  store.set('ref_files/9001', { id: 9001, original_name: 'विभाग.zip', asset_id: null, asset_parts: parts, storage_path: 'asset-parts:3', library_path: 'library/x', note: 'टीप' });
+  store.set(`ref_files/${lib.id}`, { ...store.get(`ref_files/${lib.id}`), library_path: 'library/y.pdf' });
+  store.set(`case_files/${lib.id}`, store.get(`case_files/${lib.id}`) || { id: lib.id, case_id: caseId, original_name: 'same id' });
+  const same = JSON.stringify(store.get(`case_files/${lib.id}`));
+  const refs = async () => (await api('/api/storage/files')).filter(f => f.ref);
+  const by = (l, id) => l.find(f => f.id === id);
+  const l = await refs();
+  assert.deepEqual([by(l, lib.id).archived, by(l, own.id).archived, by(l, 9001).note, by(l, 9001).bytes], [true, false, 'टीप', 3 * by(l, own.id).bytes]);
+  const u0 = usedBytes(), rest = blobs.size;
+  const r = await api('/api/storage/remove', { method: 'POST', body: { ids: [], refs: [lib.id, own.id, 9001] } });
+  assert.deepEqual([r.removed, r.incomplete, r.freed_bytes], [3, 0, u0 - usedBytes()]);
+  assert.equal(blobs.size, rest - 5);
+  assert.ok(!store.has(`ref_files/${own.id}`) && store.get('ref_files/9001').library_path && store.get(`ref_files/${lib.id}`).library_path);
+  assert.ok(!(await refs()).some(f => [lib.id, own.id, 9001].includes(f.id)));
+  assert.equal(JSON.stringify(store.get(`case_files/${lib.id}`)), same);
+});
+
+await t('a refused asset delete: a transient one is tried again; otherwise the reference stays listed and can be removed again', async () => {
+  const a = await artifactRefUpload('gr', '', new File([pdfOf(900)], 'पुन्हा काढा.pdf'));
+  const rm = () => api('/api/storage/remove', { method: 'POST', body: { refs: [a.id] } });
+  deleteRejects.push({ code: 'not_uploader' });
+  assert.deepEqual([(await rm()).incomplete, (await api('/api/storage/files')).some(f => f.ref && f.id === a.id)], [1, true]);
+  deleteRejects.push({ code: 'store_unavailable' });
+  assert.deepEqual([(await rm()).incomplete, store.has(`ref_files/${a.id}`)], [0, false]);
 });
 
 console.log(`ALL ${n} PASSED`);

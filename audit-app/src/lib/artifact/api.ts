@@ -692,43 +692,58 @@ export async function artifactShortage(list: File[]): Promise<number> {
   return Math.max(0, need - free - evictable);
 }
 type AssetStore = NonNullable<Awaited<ReturnType<typeof cap<'assets'>>>>;
-/** Deletes assets no row points at any more. not_uploader / transient: the asset stays (an orphan) and is not counted. */
+/** Deletes assets. A transient refusal (busy store, rate limit: a big ZIP is 60+ parts) is tried once more after a wait.
+ *  `left` = assets the platform still refused to delete; one that was already gone is neither `gone` nor `left`. */
 async function dropAssets(assets: AssetStore, ids: string[], size: Map<string, number>) {
-  let freed = 0, gone = 0;
+  let freed = 0, gone = 0, left = 0;
   for (const id of ids) {
-    const d = await assets.delete(id).catch(() => null);
-    if (d?.deleted) { freed += size.get(id) ?? 0; gone++; }
+    const d = await assets.delete(id).catch(async (e: { code?: string } | null) => {
+      if (e?.code !== 'store_unavailable' && e?.code !== 'rate_limited') return null;
+      await new Promise(r => setTimeout(r, e.code === 'rate_limited' ? RATE_WAIT_MS : 2000));
+      return assets.delete(id).catch(() => null);
+    });
+    if (d?.deleted) { freed += size.get(id) ?? 0; gone++; } else if (!d) left++;
   }
-  return { freed, gone };
+  return { freed, gone, left };
 }
 const repoPath = (r: Row): string => (!r.repo_sha256 ? '' : typeof r.repo_path === 'string' && r.repo_path ? r.repo_path
   : Array.isArray(r.repo_parts) && r.repo_parts.length ? String(r.repo_parts[0]) : '');
 
-/** One file stored on the page, for the "जागा रिकामी करा" dialog. `archived` = a copy stays in the repo. */
-export interface StoredFile { id: number; case_id: number; case_title: string; name: string; version: number; output: boolean; bytes: number; archived: boolean; busy: boolean }
+/** One file stored on the page, for the "जागा रिकामी करा" dialog. `archived` = a copy stays in the repo. `ref` = a संदर्भ
+ *  साहित्य document (ref_files, its own ids; case_id 0): archived = its contents are in the library, `note` = the intake's note. */
+export interface StoredFile { ref: boolean; note: string; id: number; case_id: number; case_title: string; name: string; version: number; output: boolean; bytes: number; archived: boolean; busy: boolean }
 async function storedFiles(): Promise<StoredFile[]> {
   const assets = await cap('assets');
   if (!assets) return fail(503, 'storage_unavailable', { reason: NO_ASSETS });
   const listed = await assets.list().catch((e: unknown) => { throw asStorageFail(e); });
   const size = new Map(listed.assets.map(a => [a.id, a.sizeBytes]));
-  const [rows, cases, runs] = await Promise.all([listRows('case_files'), listRows('cases'), listRows('runs')]);
+  const [rows, cases, runs, refs] = await Promise.all([listRows('case_files'), listRows('cases'), listRows('runs'), listRows('ref_files')]);
   const title = new Map(cases.map(c => [Number(c.id), String(c.subject || '')]));
   const busy = new Set(runs.filter(r => r.state === 'queued' || r.state === 'running').map(r => Number(r.case_id)));
-  return rows.flatMap(r => {
+  const refFiles = refs.flatMap((r): StoredFile[] => {
+    const p = pointer(r);
+    const ids = p ? p.parts || [p.id!] : [];
+    if (!ids.some(id => size.has(id))) return []; // removed: only the library entry is left
+    return [{ ref: true, note: String(r.note || ''), id: Number(r.id), case_id: 0, case_title: '', name: String(r.original_name || ''), version: 1,
+      output: false, bytes: ids.reduce((s, id) => s + (size.get(id) ?? 0), 0), archived: !!r.library_path, busy: false }];
+  });
+  return rows.flatMap((r): StoredFile[] => {
     const p = pointer(r);
     if (!p) return [];
     const cid = Number(r.case_id);
-    return [{ id: Number(r.id), case_id: cid, case_title: title.get(cid) || `प्रकरण क्र. ${cid}`, name: String(r.original_name || ''), version: Number(r.version) || 1,
+    return [{ ref: false, note: '', id: Number(r.id), case_id: cid, case_title: title.get(cid) || `प्रकरण क्र. ${cid}`, name: String(r.original_name || ''), version: Number(r.version) || 1,
       output: r.kind === 'office_output', bytes: (p.parts || [p.id!]).reduce((s, id) => s + (size.get(id) ?? 0), 0), archived: !!repoPath(r), busy: busy.has(cid) }];
-  }).sort((a, b) => b.bytes - a.bytes);
+  }).concat(refFiles).sort((a, b) => b.bytes - a.bytes);
 }
 export interface Removed { freed_bytes: number; removed: number; skipped_busy: number; incomplete: number }
 /** Removes the files the viewer picked and confirmed. An archived file is evicted (it stays in the repo and comes back
  *  when opened); any other file is gone for good: its row is deleted first, then its assets. Files of a case with a
- *  queued / running run are skipped. `incomplete` = files some of whose assets the platform did not delete. */
-async function removeFiles(ids: unknown): Promise<Removed> {
-  const want = Array.isArray(ids) ? [...new Set(ids.map(Number))].filter(n => Number.isInteger(n) && n > 0) : [];
-  if (!want.length) bad('ids required');
+ *  queued / running run are skipped. `refs` = ids of ref_files (dropRef). `incomplete` = files some of whose assets the
+ *  platform did not delete. */
+async function removeFiles(ids: unknown, refs: unknown): Promise<Removed> {
+  const clean = (x: unknown) => (Array.isArray(x) ? [...new Set(x.map(Number))].filter(n => Number.isInteger(n) && n > 0) : []);
+  const want = clean(ids), wantRefs = clean(refs);
+  if (!want.length && !wantRefs.length) bad('ids required');
   const assets = await cap('assets');
   if (!assets) return fail(503, 'storage_unavailable', { reason: NO_ASSETS });
   const listed = await assets.list().catch((e: unknown) => { throw asStorageFail(e); });
@@ -746,11 +761,19 @@ async function removeFiles(ids: unknown): Promise<Removed> {
       if (repo) await ref.update({ asset_id: null, asset_parts: null, storage_path: `repo:${repo}`, evicted_at: nowIso() });
       else await ref.delete();
       const list = p.parts || [p.id!];
-      const { freed, gone } = await dropAssets(assets, list, size);
+      const { freed, left } = await dropAssets(assets, list, size);
       out.freed_bytes += freed;
       out.removed++;
-      if (gone < list.length) out.incomplete++;
+      if (left) out.incomplete++;
       await log(r.case_id, repo ? 'file_evicted' : 'file_deleted', { file_id: id, bytes: freed, ...(repo ? {} : { kind: r.kind, name: r.original_name, version: r.version }) });
+    }
+    for (const id of wantRefs) {
+      const r = await getRow('ref_files', id);
+      if (!r || !pointer(r)) continue;
+      const { freed, left } = await dropRef(assets, r, size);
+      out.freed_bytes += freed;
+      if (left) out.incomplete++;
+      else out.removed++;
     }
   } finally {
     bumpStorage();
@@ -956,14 +979,27 @@ async function removeRef(id: number) {
   if (!v.canWrite) fail(403, 'read-only', { reason: READ_ONLY });
   const r = await getRow('ref_files', id);
   if (!r) return { ok: true };
-  const ref = (await needDb()).doc(`ref_files/${id}`);
-  const p = pointer(r);
-  if (r.library_path) await ref.update({ asset_id: null, asset_parts: null });
-  else await ref.delete();
   const assets = await cap('assets');
-  if (assets && p) await dropAssets(assets, p.parts || [p.id!], new Map());
-  bumpStorage();
+  if (!assets) return fail(503, 'storage_unavailable', { reason: NO_ASSETS });
+  try {
+    if ((await dropRef(assets, r, new Map())).left) fail(502, 'incomplete', { reason: REF_LEFT });
+  } finally {
+    bumpStorage();
+  }
   return { ok: true };
+}
+const REF_LEFT = 'फाइलची जागा पूर्ण रिकामी झाली नाही. कृपया थोड्या वेळाने पुन्हा काढावी, ही विनंती.';
+/** Assets first, the row last and only when every asset is gone: a stopped or refused removal (a closed tab, a rate limit)
+ *  keeps its row, so the file stays listed and can be removed again, never as invisible used space. storage_path is
+ *  cleared too: "asset:<id>" is a pointer of its own. */
+async function dropRef(assets: AssetStore, r: Row, size: Map<string, number>) {
+  const p = pointer(r);
+  const d = await dropAssets(assets, p ? p.parts || [p.id!] : [], size);
+  if (d.left) return d;
+  const ref = (await needDb()).doc(`ref_files/${r.id}`);
+  if (r.library_path) await ref.update({ asset_id: null, asset_parts: null, storage_path: null });
+  else await ref.delete();
+  return d;
 }
 
 /** {url, name} of a case file: "/_blob/<id>" for one asset; an object URL of the joined parts otherwise. */
@@ -1170,7 +1206,7 @@ export async function artifactApi<T>(path: string, opt: { method?: string; body?
     if ((m = /^\/api\/refs\/(\d+)$/.exec(p)) && M === 'DELETE') return removeRef(Number(m[1]));
     if (p === '/api/storage' && M === 'GET') return getStorageUsage();
     if (p === '/api/storage/files' && M === 'GET') return storedFiles();
-    if (p === '/api/storage/remove' && M === 'POST') return removeFiles((opt.body as Row | undefined)?.ids);
+    if (p === '/api/storage/remove' && M === 'POST') return removeFiles((opt.body as Row | undefined)?.ids, (opt.body as Row | undefined)?.refs);
     if (p === '/api/storage/free' && M === 'POST') return freeSpace({ targetRatio: FREE_TARGET });
     if (p === '/api/public-config') return { configured: true, supabase_url: 'artifact:', supabase_anon_key: 'artifact' };
     if (p === '/api/setup') return M === 'GET' ? { configured: true } : bad('already configured', 409);

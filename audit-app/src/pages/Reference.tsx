@@ -1,9 +1,9 @@
 // संदर्भ साहित्य: the auditor's own reference documents (GRs, Acts, accounts codes, checklists). Uploading starts no audit.
 // The files wait here until they are put in library/ (AUDIT_CONTRACT.md "Reference documents"); from then on every audit
 // reads them there, and the copy on the page may be removed.
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { api, humanError } from '../lib/api';
-import { artifactRefUpload } from '../lib/artifact/api';
+import { artifactRefUpload, getStorageTick, subscribeStorage } from '../lib/artifact/api';
 import { uploadProblem } from '../lib/office';
 import { UPLOAD_MAX_MB } from '../lib/limits';
 import { useCanWrite } from '../lib/auth';
@@ -29,7 +29,8 @@ export default function Reference() {
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState<RefFile | null>(null);
   const load = useCallback(() => api<RefFile[]>('/api/refs').then(setRows, e => { setRows(r => r || []); toast(humanError(e), 'err'); }), [toast]);
-  useEffect(() => { void load(); }, [load]);
+  const tick = useSyncExternalStore(subscribeStorage, getStorageTick); // also after a removal in "जागा रिकामी करा"
+  useEffect(() => { void load(); }, [load, tick]);
   useEffect(() => {
     if (!busy) return;
     const stay = (e: BeforeUnloadEvent) => e.preventDefault();

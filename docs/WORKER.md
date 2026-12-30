@@ -12,7 +12,7 @@ String(id). The page contract is audit-app/AUDIT_CONTRACT.md together with audit
 either names a field, collection or value differently from this file, THE CONTRACT WINS. The page fires this task
 through `meta/config` (`trigger_id`, or `triggers[<viewer id>]`), written by the setup.
 
-Binding together with this file: CLAUDE.md, **tools/work_rules/audit.md** (the audit method: objection format,
+Binding together with this file: CLAUDE.md, **tools/work_rules/owner_rules.md** (the owner's standing instructions), **tools/work_rules/audit.md** (the audit method: objection format,
 checklists, sources, language) and tools/work_rules/office.md §1, §2, §3, §5, §6, §7 (sources and figures, Excel, Word,
 fonts, no AI trace, file names, summary). The auditor is not watching: never ask, never stop for a question — an open
 point becomes a run `warnings` line "पडताळणी अपूर्ण — …" and a line in the तपासणी नोंद (§3.6).
@@ -20,7 +20,7 @@ point becomes a run `warnings` line "पडताळणी अपूर्ण �
 REPO = the local clone of this repository (the folder that holds this file). All paths below are relative to REPO.
 
 ## 0. Start
-1. `git -C REPO pull -q`. Read CLAUDE.md, this file, tools/work_rules/audit.md and tools/work_rules/office.md. Read
+1. `git -C REPO pull -q`. Read CLAUDE.md, this file, tools/work_rules/owner_rules.md, tools/work_rules/audit.md and tools/work_rules/office.md. Read
    `config/page.json` -> PAGE.
 2. Reference library: LIB = `REPO/library/sthanik_nidhi_lekhapariksha` (in this repository, plain files). Its subfolders
    01_adhiniyam_niyam_sanhita, 02_shasan_nirnay, 03_lekhapariksha_ahwal, 04_margadarshak_sahitya each carry an
@@ -263,6 +263,11 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - The worker never deletes a case asset: eviction (row update first, then the asset delete) belongs to the page alone.
 4. **Reference intake** — after the last run, before §5 ends the session: `ref_files` rows with `asset_id` or
    `asset_parts` set -> docs/REF_INTAKE.md, end to end.
+5. **Standing instructions** (owner 30.12.2026: every instruction is kept without being told) — after each run done, look at
+   what the owner typed for it (`instructions`, विशेष सूचना, सुधारणा-चॅट; never the text of an uploaded document). Anything general by
+   tools/work_rules/owner_rules.md §0.2 and allowed by §0.4–0.5 -> one line there (the old line replaced when it changes),
+   commit only that file, `git pull --rebase --autostash -q`, `git push`. Two sessions changed the same line -> keep both meanings,
+   the later instruction wins where they contradict. The run `summary` ends "कायम सूचना नोंदवली: <line>". Nothing general -> nothing written.
 
 ## 5. End
 - The run is done / failed -> re-read the queues (§2): `file_requests` pending (or `processing` older than 30 min),
@@ -278,7 +283,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
 - Write a provision, rule, form number, GR, rate or amount that was not read from LIB, an official GR copy or the
   uploaded documents; "correct" a quote; choose between two conflicting documents (show both, warn).
 - Change the repo except `cases/desk-<id>/audit/` and `cases/desk-<id>/files/`; push anything else; change `library/`
-  (only exception: new files added by docs/REF_INTAKE.md).
+  (only exceptions: new files added by docs/REF_INTAKE.md; a line in tools/work_rules/owner_rules.md by §4.5).
 - Write a page doc this file or the contract does not name (nothing under `meta/` except `meta/worker`); touch `letters` /
   `members`; delete any asset or file version (only exception: `ref_files` assets proven SAFE, docs/REF_INTAKE.md); write a run that is already done / failed; overwrite without `if_version`;
   leave a case_files row whose asset is missing.

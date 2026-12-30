@@ -506,7 +506,7 @@ general checks — all with LIB citations.
 
 ## 3. Language of the objections
 1. Marathi, official style; short sentences, one point each; respectful plural for persons ("यांनी"); figures with
-   "रुपये …/-" or "रु. …/-"; dates "दि. 31.03.2020"; office.md §3.2 (the office language forms) applies to
+   "रुपये …/-" or "रु. …/-"; dates "दि. 31.03.2020"; office.md §3.2 (respect, office language forms) applies to
    own text; quotes and the document's own wording stay verbatim.
 2. Facts only from the documents (document + page kept in spec `sources`, not printed); a missing document is stated as the finding; no opinion
    or motive ("हित जोपासले", "दुरुपयोग होऊ शकतो" — not used); no directions (GR-2023 para 8.3, §0.5).

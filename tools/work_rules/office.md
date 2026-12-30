@@ -54,6 +54,13 @@ audit.md refers to (§1, §2, §3, §5, §6, §7). CLAUDE.md applies in full.
      "अधिनियम", "Rules" = "नियम", "Regulations" = "विनियम"); no literal English idioms.
    - One प्रयोग per sentence ("<अधिकारी> यांनी … सादर केले आहे." or "… सादर करण्यात आले आहे."); a passive verb agrees
      with its object ("माहिती … देण्यात यावी", "कागदपत्रे … यावीत").
+   - Respect (owner 30.12.2026; GAD circular 20.11.2025; Manual of Office Procedures 2023 ch. 8 (11), 11.2): every person,
+     officer, office-bearer and body in the respectful plural, verbs too ("सरपंच यांनी … सादर केले नाही", "ग्रामसेवक … उपस्थित होते");
+     "मा." before a constitutional or elected office-holder where the office uses it; a request ends "… यावे / … यावी, ही विनंती".
+     A lapse is stated as a fact about the record or the act, never about the person: "अभिलेख लेखापरीक्षणास उपलब्ध करून
+     देण्यात आले नाहीत", not "लपवले"; "जादा प्रदान झाले", not "लाटले". No order in the singular ("कर", "दे"), no sarcasm, blame, threat, exclamation
+     mark or spoken forms ("केलंय", "नाहीये"). Respect never softens a finding: the amount, the rule and the lapse stay complete.
+   - Clear and brief: no long sentences, abruptness, repetition, superlatives or roundabout wording (Manual 11.2(1)).
    - Never: "दिसून येते", "असे दिसते", "माझ्या मते", "मला वाटते", "असे वाटते", "कदाचित", "बहुधा"; no commentary,
      theory or advice beyond the finding.
 3. Numbers first: tables for figures (amounts, counts, periods); a few bullets for points; no theory or long prose.

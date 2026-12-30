@@ -24,7 +24,8 @@ REPO = the local clone of this repository (the folder that holds this file). All
    `config/page.json` -> PAGE.
 2. Reference library: LIB = `REPO/library/sthanik_nidhi_lekhapariksha` (in this repository, plain files). Its subfolders
    01_adhiniyam_niyam_sanhita, 02_shasan_nirnay, 03_lekhapariksha_ahwal, 04_margadarshak_sahitya each carry an
-   INDEX.tsv. The library is read only: never change, commit to or copy its PDFs into `cases/`.
+   INDEX.tsv; 02_shasan_nirnay also has one folder per विभाग (`<विभाग>/<file>` in its INDEX). `VISHAY_SUCHI.tsv` = condensed
+   topic index, use as audit.md says. The library is read only: never change, commit to or copy its PDFs into `cases/`.
 3. Fonts and OCR: `sh fonts/install_fonts.sh` (must print "tesseract mar installed"; Sakal Marathi for previews).
 4. **No global lock: one session = one run at a time, up to 10 sessions side by side.** Every press on the page fires its own
    session. What a session owns is the RUN it claimed (§2), never the queue. Make this session's token once:
@@ -142,7 +143,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      rule / sub-rule / form no., or GR no. + date + para, + "LIB/<subfolder>/<file>, पीडीएफ पृ. N"). A GR / circular the
      documents themselves cite and LIB lacks: use a copy uploaded with the documents, else fetch it from the official
      site gr.maharashtra.gov.in (the code-wise URL
-     `https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/Marathi/<code>.pdf`) and read the page; still
+     `https://gr.maharashtra.gov.in/gr/<code>/mr`) and read the page; still
      not found -> the objection is drafted from the facts, its `sources` entry is "____", and the warning "पडताळणी
      अपूर्ण — आक्षेप <n>: तरतूद '<what>' ग्रंथालयात सापडली नाही" is written. A fetched GR stays in /tmp (never
      committed).
@@ -210,7 +211,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
 1. **GR requests** (only when the page queues any): `gr_requests/<key>` {key, code, path, file, status "pending", at,
    by} — taken when `pending`, or `processing` with `processing_at` (else `at`) older than 2 h. Set `status:"processing",
    processing_at:<now>` (pinned), then the file: `path` given -> `REPO/<path>`; else `code` (16–20 digits) ->
-   `https://gr.maharashtra.gov.in/Site/Upload/Government%20Resolutions/Marathi/<code>.pdf`, else
+   `https://gr.maharashtra.gov.in/gr/<code>/mr`, else
    `https://archive.org/download/in.gov.maharashtra.gr.<code>/<code>.pdf` (bytes must start "%PDF-"). ≤ 19 MiB: one
    asset; bigger: `tools/desk_sync.split_b64` parts. Then ONE batch: `gr_files/<key>` = `{store:"asset", ref:<id> |
    [<part ids>], name:<file>}`; for a code request not in the page's GR index also `gr_library/<code>` = `{code, date:

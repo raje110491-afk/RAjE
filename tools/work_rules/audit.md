@@ -29,6 +29,18 @@ Short names used below:
 | ACH | 03_lekhapariksha_ahwal/sansthanik/LFA Audit Report Achalpur Municipal Council 2019-20.pdf (स्थानिक निधी लेखापरीक्षा, अमरावती) |
 | PRC51 | 03_lekhapariksha_ahwal/lfa_ekatrit/LFA Audit Review Report PRI Accounts Maharashtra 2021-22 (51st).pdf |
 
+**Topic index: `VISHAY_SUCHI.tsv` (LIB root), read it before drafting.** One line per topic, condensed: `vishay` (topic),
+`lagu` (bodies it applies to), `adesh` (department, number, date), `thodkyat` (the point in short), `file`, `pdf_page`.
+- It is a pointer, never a source: open `file` at `pdf_page` (scan -> page image), read the whole order, then copy the
+  provision verbatim from the page. The short text is never pasted into an objection as the provision.
+- Pick the order in force on the date of the transaction (tender date, bill date, purchase date), not the newest one. A line
+  that names an earlier / later order or a validity date: check both sides of that date.
+- `lagu` says "संस्थेच्या निविदा अटी / आदेशावरून तपासावे" (सार्वजनिक बांधकाम विभाग orders): cite it against a local body only when its
+  tender papers, agreement, sanction or an order of its own department applies it; else leave the point out.
+- An objection names the order by department, number and date; no page number, no file name (§1).
+- Topic not in the index -> 02_shasan_nirnay/INDEX.tsv (`<विभाग>/<file>`), then the GR page itself. INDEX `date` may be the upload date
+  of the code (see `date_source`): the date in an objection is always the one printed on the order.
+
 ## 0. General rules of the audit (apply to every objection)
 1. Audit report contents — LFAA s. 9, pdf p. 8 [म]: "Part I—Serious Irregularities— (a) every payment which appears to
    him to be contrary to law, (b) the amount of any deficiency or loss which appears to have been caused by the gross
@@ -482,23 +494,24 @@ Read the documents the body produced and the GR the documents cite (a copy uploa
 official site gr.maharashtra.gov.in; read the GR page itself) before writing "____" + warning. Do not write these from memory.
 1. District / State Schedule of Rates (DSR / SSR) of the year — needed for "estimate as per DSR / SSR" (GPC r. 56(3),
    57(2) and MMAC r. 128-130 require it, but the rate books are not in LIB).
-2. Royalty on minor minerals (Maharashtra Minor Mineral Extraction (Development and Regulation) Rules and the 11.05.2015
-   gazette that ACH p. 45 cites), labour welfare cess, GST TDS, income tax TDS rates on contractor bills, insurance /
-   third-party testing deductions — rates not in LIB.
-3. Quality control: material test reports, third-party inspection norms for CC road / drain / building works.
+2. Now in LIB (VISHAY_SUCHI "कपात", "विमा"): royalty from 01.07.2021 and its surcharge, labour welfare cess, GST TDS, insurance. Still
+   missing: royalty changes after 2021, income tax TDS rates on contractor bills.
+3. Now in LIB (VISHAY_SUCHI "कामे"): standard specifications vol. 1 and 2, municipal quality tests (स्थायी निर्देश क्र. 37), defect
+   liability, third-party technical audit of 02.03.2009. Missing: the revised third-party GR of 28.03.2018.
 4. Time extension and liquidated damages — only the agreement's own clauses (ACH relies on "करारनामा अट क्र. 10"); the
    standard B-1 / B-2 agreement forms are not in LIB.
-5. E-tender thresholds, the e-tendering GRs, GeM purchase GR (ACH cites उद्योग विभाग GR dt. 24.08.2017 on GeM, p. 30
-   [ओ]) and the current purchase policy (उद्योग विभाग खरेदी धोरण) — not in LIB.
+5. Now in LIB (VISHAY_SUCHI "निविदा", "खरेदी"): e-tender limits by department, tender periods, purchase manual 01.12.2016 with
+   the 07.05.2021 change, GeM 24.08.2017. Missing: RDD GR 26.07.2016 (periods), PWD GR 27.09.2018, any later purchase policy.
 6. Notified Maharashtra Municipal Councils Account Code 2011 (ACH cites "लेखासंहिता 2011 नियम 131, 190, 392-394, 470-471");
    LIB has only the 2010 final draft (rule numbers close: r. 131 variation of estimates, r. 191 fixed assets, r. 470-473
    embezzlement / head of audit) — confirm the number in the notified code before citing.
-7. UDD standing orders (स्थायी निर्देश) no. 34 (विकास कामे, 28.11.2005) and no. 36 (निविदा, 29.12.2005) for municipal
-   councils (ACH pp. 24-26) — not in LIB.
+7. Municipal standing orders 30, 34, 36, 37 are now in LIB (02_shasan_nirnay/नगर विकास विभाग/, VISHAY_SUCHI). Others (27, 35 …) are not.
 8. Salary: 6th / 7th pay revision rules and pay matrix, pay fixation rules, DA rate GRs by period, DCPS / NPS GRs,
-   profession tax rates, GIS rates, income tax — not in LIB (an official GR copy may be used only after reading the GR page).
+   profession tax rates, GIS rates, income tax — many of these GRs are now in LIB under 02_shasan_nirnay/वित्त विभाग/ and
+   नगर विकास विभाग/ (search INDEX.tsv; not yet in VISHAY_SUCHI): read the GR page and its period before use; not found -> "____".
 9. Pension: Maharashtra Civil Services (Pension) Rules 1982, commutation tables, family pension rules, gratuity rules —
-   not in LIB (MMAC App. IV covers only the municipal pension fund procedure).
+   search 02_shasan_nirnay/INDEX.tsv (वित्त विभाग) first and read the page; else not in LIB (MMAC App. IV covers only the
+   municipal pension fund procedure).
 10. 16th Finance Commission rural guidelines 2026-31 (LIB has the scanned DoE guidelines of 21.05.2026 — not yet read;
    read the page before citing) and the State GRs on 15th FC fund flow to GPs (LIB has RDD GRs 2015-12-21, 2017-11-03,
    2019-01-14, 2021-08-26, 2021-12-10 — scanned, not yet extracted).

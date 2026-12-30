@@ -41,6 +41,14 @@ Short names used below:
 - Topic not in the index -> 02_shasan_nirnay/INDEX.tsv (`<विभाग>/<file>`), then the GR page itself. INDEX `date` may be the upload date
   of the code (see `date_source`): the date in an objection is always the one printed on the order.
 
+**Directorate checklists and orders: `02_shasan_nirnay/संचालनालय आदेश/`** (93 files; VISHAY_SUCHI topics "तपासणी सूची …", "तपासणी …").
+- First step of every run: open the checklist of the body and department in hand (ZP by department, GP, miscellaneous bodies, municipal annual
+  accounts) and test each of its points against the uploaded records. Its "प्राधिकार" column names the rule / GR for the point.
+- They are internal directions of the Directorate to its auditors: never cited in an objection as the provision the body broke. Take the
+  rule / GR named there, read it in LIB, quote from it; not in LIB -> "____" / run warning. Old checklists name repealed orders and old
+  limits: use the one in force on the date of the transaction.
+- Audit quantum, selected months, tour and staff matters in these orders never appear in any output.
+
 **Past objections: `03_lekhapariksha_ahwal/AKSHEP_SUCHI.tsv` + `03_lekhapariksha_ahwal/ocr_text/`, read them before drafting.**
 What earlier Local Fund audits found on the same kind of transaction: the 51st review report of the PRI accounts (2021-22, laid before the
 पंचायत राज समिती; every para of chapters 3-5) and municipal council / nagar panchayat audit reports.

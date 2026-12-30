@@ -25,7 +25,7 @@ order without stopping to ask (ask only if a tool call is refused):
     (published path -> source): icon.svg, icon-192.png, icon-512.png, icon-maskable.svg, icon-maskable-192.png,
     icon-maskable-512.png, manifest.webmanifest (each from audit-app/dist-artifact/<same name>), and EXACTLY these
     capabilities:
-    {"assets":{},"db":{"rules":[{"path":"","read":"view","write":"admin"},{"path":"meta","write":"owner"},{"path":"meta/worker","write":"admin"}]},"downloads":true,"user":{"scopes":["profile"]},"mcp":{"servers":[{"server":"Claude Code Remote","tools":["fire_trigger"]}]}}
+    {"assets":{},"db":{"rules":[{"path":"","read":"view","write":"admin"},{"path":"meta","write":"owner"},{"path":"meta/worker","write":"admin"}]},"downloads":true,"user":{"scopes":["profile"]},"mcp":{"servers":[{"server":"Claude Code Remote","tools":["fire_trigger"]}]},"speech":{},"dictation":{}}
     Note the new page URL (https://claude.ai/artifact/...).
 
 (c) Write config/page.json = {"page_url": "<the new page URL>"} (nothing else), then
@@ -78,8 +78,9 @@ Source folder: `audit-app/dist-artifact/` (made by `npm run build:artifact`; not
 
 Capabilities (first publish only; a republish omits the field so the page keeps them):
 ```
-{"assets":{},"db":{"rules":[{"path":"","read":"view","write":"admin"},{"path":"meta","write":"owner"},{"path":"meta/worker","write":"admin"}]},"downloads":true,"user":{"scopes":["profile"]},"mcp":{"servers":[{"server":"Claude Code Remote","tools":["fire_trigger"]}]}}
+{"assets":{},"db":{"rules":[{"path":"","read":"view","write":"admin"},{"path":"meta","write":"owner"},{"path":"meta/worker","write":"admin"}]},"downloads":true,"user":{"scopes":["profile"]},"mcp":{"servers":[{"server":"Claude Code Remote","tools":["fire_trigger"]}]},"speech":{},"dictation":{}}
 ```
+`speech` and `dictation` = the microphone of the case search (src/lib/voice.ts; added 30.12.2026).
 
 ## Republish after a code change (same URL, data kept)
 Paste in a Claude Code session on this repository:

@@ -78,6 +78,26 @@
       can: async c => (c === 'data.write' ? true : null),
     },
   };
+  // voice typing: the browser's recognition and the dictation capability
+  window.__speech = { lang: '', fail: '' };
+  window.SpeechRecognition = window.webkitSpeechRecognition = class {
+    start() {
+      window.__speech.lang = this.lang;
+      const say = (t, isFinal) => this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal })] });
+      if (window.__speech.fail) setTimeout(() => { this.onerror({ error: window.__speech.fail }); this.onend(); }, 50);
+      else { setTimeout(() => say('अमरावती', false), 700); setTimeout(() => { say('अमरावती 2024.', true); this.onend(); }, 900); }
+    }
+    stop() { this.onend(); }
+    abort() {}
+  };
+  const h = { onPartial: new Set(), onFinal: new Set(), onState: new Set() };
+  const on = k => f => { h[k].add(f); return () => h[k].delete(f); };
+  const emit = (k, e) => [...h[k]].forEach(f => f(e));
+  caps.dictation = {
+    onPartial: on('onPartial'), onFinal: on('onFinal'), onState: on('onState'), active: () => false,
+    start: async o => { window.__dictLang = o?.language; emit('onState', { state: 'listening' }); setTimeout(() => emit('onFinal', { text: ' शिरजगाव.' }), 200); },
+    stop: async () => emit('onState', { state: 'idle', reason: 'stopped' }),
+  };
   store.set('meta/config', { trigger_id: 'trig_audit_test' });
   store.set('members/u-owner', { user_id: 'u-owner', role: 'owner', display_name: 'कनिष्ठ लेखापरीक्षक', designation: 'कनिष्ठ लेखापरीक्षक', office: 'स्थानिक निधी लेखापरीक्षा, अमरावती', mine: '' });
   const realFetch = window.fetch.bind(window);

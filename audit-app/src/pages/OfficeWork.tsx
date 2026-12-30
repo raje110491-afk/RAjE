@@ -23,6 +23,8 @@ import {
 } from '../lib/constants';
 import { fmtBytes, fmtDateTime } from '../lib/format';
 import type { Case, CaseFile, Run } from '../lib/types';
+import { districtNames } from '../lib/districts';
+import { useVoice } from '../lib/voice';
 import { useToast } from '../components/Toast';
 import { useRuns, RunNotStarted } from '../components/RunProgress';
 import { Chip, Empty, Field, Modal, Progress, Section, Spinner } from '../components/ui';
@@ -368,42 +370,77 @@ function DeleteCases({ list, bulk, onClose, onDone }: { list: Case[]; /** cases 
   );
 }
 
-/** The cases by type of local body (the five types with their counts, grouped in the list), plus a word search. */
+/** One row of tabs with a heading: "संस्थेचे प्रकार", "लेखापरीक्षण वर्ष". */
+function FilterTabs({ title, value, onChange, items }: { title: string; value: string; onChange: (v: string) => void; items: { id: string; label: string; n: number }[] }) {
+  return (
+    <div role="group" aria-label={title}>
+      <span className="label" aria-hidden="true">{title}</span>
+      <div className="flex flex-wrap gap-2">
+        {items.map(v => (
+          <button key={v.id || 'all'} type="button" aria-pressed={value === v.id} onClick={() => onChange(v.id)}
+            className={`min-h-tap rounded-full border px-3 py-1 text-sm font-semibold ${value === v.id ? 'border-navy-700 bg-navy-700 text-white dark:bg-navy-600' : 'border-slate-300 dark:border-navy-700'}`}>
+            {v.label} ({v.n})
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Search box with a microphone: what is spoken (Marathi) is typed into it. */
+function CaseSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const toast = useToast();
+  const voice = useVoice(onChange, t => toast(t, 'err'));
+  return (
+    <div>
+      <div className="flex gap-2">
+        <input id="case-search" type="search" className="input min-w-0 flex-1" aria-label="प्रकरण शोधा" placeholder="शोधा: संस्थेचे नाव, तालुका, जिल्हा किंवा वर्ष" value={value} onChange={e => onChange(e.target.value)} />
+        {voice.available && (
+          <button type="button" className={voice.on ? 'btn-danger shrink-0 !px-3' : 'btn-ghost shrink-0 !px-3'} aria-pressed={voice.on} aria-label={voice.on ? 'ऐकणे थांबवा' : 'बोलून टाईप करा'} title={voice.on ? 'ऐकणे थांबवा' : 'बोलून टाईप करा'} onClick={voice.toggle}>
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+          </button>
+        )}
+      </div>
+      <p className={voice.on ? 'mt-1 text-sm font-semibold text-red-700 dark:text-red-300' : 'sr-only'} role="status">{voice.on ? 'ऐकत आहे… बोलावे.' : ''}</p>
+    </div>
+  );
+}
+
+/** The cases by type of local body and financial year (tabs with their counts, grouped in the list), plus a word search. */
 function TaskList() {
   const { officeCases, loading } = useData();
   const latest = useLatestRuns();
   const [type, setType] = useState('');
+  const [fy, setFy] = useState('');
   const [q, setQ] = useState('');
   const canWrite = useCanWrite();
   const [del, setDel] = useState<{ list: Case[]; bulk?: boolean } | null>(null);
   const all = useMemo(() => [...officeCases].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)), [officeCases]);
   const found = useMemo(() => {
     const words = norm(q).split(/\s+/).filter(Boolean);
-    if (!words.length) return all;
     return all.filter(c => {
+      if (!words.length) return true;
       const a = auditOf(c);
-      const text = norm([c.subject, c.office, a?.body_name, a?.taluka, a?.district, a?.fy, auditBodyOf(a?.body_type || c.desk)?.label, auditStage(c.stage)].filter(Boolean).join(' '));
+      const text = norm([c.subject, c.office, a?.body_name, a?.taluka, a?.district, ...districtNames(`${c.subject || ''} ${a?.district || ''}`), a?.fy, auditBodyOf(a?.body_type || c.desk)?.label, auditStage(c.stage)].filter(Boolean).join(' '));
       return words.every(w => text.includes(w));
     });
   }, [all, q]);
   const groups = useMemo(() => [...AUDIT_BODY_TYPES.map(b => ({ id: b.id as string, label: b.label as string })), { id: '', label: 'संस्था प्रकार नमूद नाही' }]
     .map(g => ({ ...g, rows: found.filter(c => typeOf(c) === g.id) })), [found]);
-  const shown = groups.filter(g => g.rows.length && (!type || g.id === type));
+  const hasType = (c: Case) => !type || typeOf(c) === type;
+  const hasFy = (c: Case) => !fy || (auditOf(c)?.fy || '') === fy;
+  // the last five years, and any older year that has a case; each row of tabs counts within the other one's choice
+  const years = useMemo(() => [...new Set([...fyOptions().slice(0, 5), ...all.map(c => auditOf(c)?.fy || '').filter(Boolean)])].sort().reverse(), [all]);
+  const shown = groups.map(g => ({ ...g, rows: g.rows.filter(hasFy) })).filter(g => g.rows.length && (!type || g.id === type));
   const total = shown.reduce((n, g) => n + g.rows.length, 0);
   const failed = canWrite ? all.filter(c => runFailed(latest.get(c.id))) : [];
   return (
     <Section title={`लेखापरीक्षण प्रकरणे (${total})`} right={failed.length > 0 && <button type="button" className="btn-ghost" onClick={() => setDel({ list: failed, bulk: true })}>अयशस्वी प्रकरणे काढा ({failed.length})</button>}>
       {del && <DeleteCases {...del} onClose={() => setDel(null)} />}
       <div className="mb-3 space-y-3">
-        <input id="case-search" type="search" className="input" aria-label="प्रकरण शोधा" placeholder="शोधा: संस्थेचे नाव, तालुका, जिल्हा किंवा वर्ष" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="flex flex-wrap gap-2" role="group" aria-label="स्थानिक संस्था प्रकार">
-          {[{ id: '', label: 'सर्व', n: found.length }, ...groups.filter(g => g.id).map(g => ({ id: g.id, label: g.label, n: g.rows.length }))].map(v => (
-            <button key={v.id || 'all'} type="button" aria-pressed={type === v.id} onClick={() => setType(v.id)}
-              className={`min-h-tap rounded-full border px-3 py-1 text-sm font-semibold ${type === v.id ? 'border-navy-700 bg-navy-700 text-white dark:bg-navy-600' : 'border-slate-300 dark:border-navy-700'}`}>
-              {v.label} ({v.n})
-            </button>
-          ))}
-        </div>
+        <CaseSearch value={q} onChange={setQ} />
+        <FilterTabs title="संस्थेचे प्रकार" value={type} onChange={setType} items={[{ id: '', label: 'सर्व', n: found.filter(hasFy).length }, ...groups.filter(g => g.id).map(g => ({ id: g.id, label: g.label, n: g.rows.filter(hasFy).length }))]} />
+        <FilterTabs title="लेखापरीक्षण वर्ष" value={fy} onChange={setFy} items={[{ id: '', label: 'सर्व', n: found.filter(hasType).length }, ...years.map(y => ({ id: y, label: y, n: found.filter(c => hasType(c) && auditOf(c)?.fy === y).length }))]} />
       </div>
       {loading && !all.length ? (
         <Spinner />
@@ -411,7 +448,7 @@ function TaskList() {
         <Empty icon="🗂️" title="अजून कोणतेही लेखापरीक्षण प्रकरण नाही" hint="'नवीन लेखापरीक्षण प्रकरण' मधून संस्थेचा तपशील व कागदपत्रे देऊन लेखापरीक्षण सुरू करावे." />
       ) : !total ? (
         <Empty icon="🔍" title="या निवडीत प्रकरण सापडले नाही">
-          <button type="button" className="btn-ghost" onClick={() => { setQ(''); setType(''); }}>सर्व प्रकरणे दाखवा</button>
+          <button type="button" className="btn-ghost" onClick={() => { setQ(''); setType(''); setFy(''); }}>सर्व प्रकरणे दाखवा</button>
         </Empty>
       ) : (
         <div className="space-y-5">

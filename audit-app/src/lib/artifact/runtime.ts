@@ -3,6 +3,7 @@
 // db.d.ts, assets.d.ts, downloads.d.ts, mcp.d.ts, user.d.ts). No top-level side effects: the module is tree-shaken
 // out of the normal build.
 
+import type { Dictation } from '../voice';
 export interface DocSnap { id: string; exists: boolean; data(): Record<string, unknown> | undefined }
 export interface DocChange { type: 'added' | 'modified' | 'removed'; doc: DocSnap }
 export interface QuerySnap { docs: DocSnap[]; docChanges(): DocChange[]; metadata?: { fromCache: boolean } }
@@ -43,7 +44,7 @@ export interface User {
   isOwner?(): Promise<boolean>;
   can?(capability: string): Promise<boolean | null>;
 }
-interface CapMap { db: Db; assets: Assets; downloads: Downloads; mcp: Mcp; user: User }
+interface CapMap { db: Db; assets: Assets; downloads: Downloads; mcp: Mcp; user: User; dictation: Dictation }
 
 const caps = new Map<string, Promise<unknown>>();
 /** window.claude.use(name) once per name; null when the view cannot run it (or no window.claude at all). */

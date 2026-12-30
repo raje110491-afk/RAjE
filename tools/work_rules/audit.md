@@ -41,6 +41,21 @@ Short names used below:
 - Topic not in the index -> 02_shasan_nirnay/INDEX.tsv (`<विभाग>/<file>`), then the GR page itself. INDEX `date` may be the upload date
   of the code (see `date_source`): the date in an objection is always the one printed on the order.
 
+**Past objections: `03_lekhapariksha_ahwal/AKSHEP_SUCHI.tsv` + `03_lekhapariksha_ahwal/ocr_text/`, read them before drafting.**
+What earlier Local Fund audits found on the same kind of transaction: the 51st review report of the PRI accounts (2021-22, laid before the
+पंचायत राज समिती; every para of chapters 3-5) and municipal council / nagar panchayat audit reports.
+- `AKSHEP_SUCHI.tsv`: `srot` (report), `lagu` (body level), `vibhag` (department), `parichhed` (para no.; "-" for municipal reports, one line per
+  page), `vishay` (heading), `sanstha` (body, year), `mudde` (points raised, by keyword), `file`, `pdf_page`.
+- Use: filter by `lagu` + `vibhag` (ZP / PS / GP) or by `mudde` (municipal), read 3-5 of the nearest paras in `ocr_text/<report>.txt`
+  (page mark `=== PDF p. N ===`), and make the list of points to TEST in the case in hand (records, deductions, periods, certificates).
+- They are examples of what to check and how it is worded. They are NEVER a source: not cited in an objection, no figure, name or
+  finding copied from them. A point goes into an objection only when the uploaded records of this body show it.
+- An order or rule named in a past para: find it in VISHAY_SUCHI / INDEX, read the order itself, and quote only from there. Not in LIB ->
+  §4 rule ("____" / run warning). OCR digits are not reliable: never take a number or date from `ocr_text/`.
+- The binding format (§1) and the ban on directions (§0.5) win over the wording of the older paras.
+- 49th and 50th reports (2019-20, 2020-21) and the district PRC reports are in lfa_ekatrit/ but not in this index: their text layer is a
+  legacy font, so OCR the pages needed.
+
 ## 0. General rules of the audit (apply to every objection)
 1. Audit report contents — LFAA s. 9, pdf p. 8 [म]: "Part I—Serious Irregularities— (a) every payment which appears to
    him to be contrary to law, (b) the amount of any deficiency or loss which appears to have been caused by the gross

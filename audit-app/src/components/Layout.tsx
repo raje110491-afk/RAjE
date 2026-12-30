@@ -115,6 +115,7 @@ export function Brand() {
 const NAV = [
   { to: '/', label: 'लेखापरीक्षण प्रकरणे', short: 'प्रकरणे', icon: '🗂️', end: true },
   { to: '/new', label: 'नवीन लेखापरीक्षण प्रकरण', short: 'नवीन प्रकरण', icon: '➕' },
+  { to: '/reference', label: 'संदर्भ साहित्य', short: 'संदर्भ साहित्य', icon: '📚' },
 ];
 const BOTTOM_COLS: Record<number, string> = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
 

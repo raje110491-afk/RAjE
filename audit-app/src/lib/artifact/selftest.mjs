@@ -14,7 +14,7 @@ const out = join(mkdtempSync(join(tmpdir(), 'artifact-selftest-')), 'bundle.mjs'
 const entry = `
 export { sb } from ${JSON.stringify(join(here, '../supabase.ts'))};
 export { api, uploadFile, fileBytes, fileUrl, downloadFile, ApiError, humanError } from ${JSON.stringify(join(here, '../api.ts'))};
-export { searchDocs, fireFailText, artifactSaveFile, getFetching } from ${JSON.stringify(join(here, 'api.ts'))};
+export { searchDocs, fireFailText, artifactSaveFile, artifactRefUpload, getFetching } from ${JSON.stringify(join(here, 'api.ts'))};
 `;
 await build({
   stdin: { contents: entry, resolveDir: here, loader: 'ts' },
@@ -152,7 +152,7 @@ let copyN = 0;
 const freshLayer = async () => { const p = out.replace(/bundle\.mjs$/, `bundle${++copyN}.mjs`); copyFileSync(out, p); return import(p); };
 
 const L = await import(out);
-const { sb, api, uploadFile, fileBytes, fileUrl, downloadFile, ApiError, humanError, searchDocs, fireFailText, artifactSaveFile, getFetching } = L;
+const { sb, api, uploadFile, fileBytes, fileUrl, downloadFile, ApiError, humanError, searchDocs, fireFailText, artifactSaveFile, artifactRefUpload, getFetching } = L;
 let n = 0;
 const t = async (name, fn) => { await fn(); n++; console.log('ok', name); };
 const rejects = async (p, status, error) => {
@@ -795,6 +795,22 @@ await t('a failed case is deleted: files and assets gone, the number never reuse
   assert.ok(left.deleted_at && !left.subject && !left.audit);
   assert.ok((await api('/api/cases', { body: { subject: 'नवे', work_type: 'office' } })).id > c.id);
   assert.ok(await api('/api/run', { body: { case_id: c.id, instructions: 'x', outputs: ['docx'] } }).catch(e => e) instanceof Error);
+});
+
+await t('reference documents: stored without a case or run, duplicate skipped, removal keeps a library row', async () => {
+  const runs0 = [...store.keys()].filter(k => k.startsWith('runs/') || k.startsWith('cases/')).length;
+  const file = () => new File([pdfOf(100)], 'GR.pdf');
+  const a = await artifactRefUpload('gr', 'npr', file());
+  assert.equal((await artifactRefUpload('gr', '', file())).duplicate, true);
+  await assert.rejects(artifactRefUpload('x', '', file()));
+  await assert.rejects(artifactRefUpload('gr', '', new File(['zz'], 'a.zip')));
+  const row = store.get(`ref_files/${a.id}`);
+  assert.ok(blobs.has(row.asset_id) && row.body_type === 'npr' && row.library_path === null);
+  assert.equal([...store.keys()].filter(k => k.startsWith('runs/') || k.startsWith('cases/')).length, runs0);
+  store.set(`ref_files/${a.id}`, { ...row, library_path: 'library/x.pdf' });
+  await api(`/api/refs/${a.id}`, { method: 'DELETE' });
+  assert.ok(!blobs.has(row.asset_id) && store.get(`ref_files/${a.id}`).library_path);
+  assert.equal((await api('/api/refs')).length, 1);
 });
 
 console.log(`ALL ${n} PASSED`);

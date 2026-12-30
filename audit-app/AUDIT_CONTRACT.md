@@ -62,3 +62,13 @@ The README's own values are still accepted and shown as aliases: `अभ्य�
 सामान्य प्रशासन, ग्रामपंचायत, शिक्षण, बांधकाम, लघुपाटबंधारे, ग्रामीण पाणीपुरवठा, आरोग्य, कृषी, पशुसंवर्धन, समाजकल्याण,
 महिला व बालकल्याण, एकात्मिक बालविकास, वित्त (PS: 13); ZP: महिला व बालकल्याण व एकात्मिक बालविकास = one विभाग (12) (headings of the LFA 51st PRI review report 2021-22, contents pp. 4-5).
 [] = all. The run instruction carries a third line "उपविभाग: …". The worker groups objections by उपविभाग for a ZP / PS.
+
+## Reference documents (संदर्भ साहित्य, page /reference)
+`ref_files/<id>` = `{id, kind, body_type, original_name, size_bytes, content_type, asset_id | asset_parts, storage_path, uploaded_by,
+created_at, library_path, note}`. `kind`: `gr`, `act`, `code`, `checklist`, `other`; `body_type`: an AUDIT_BODY_TYPES id or "" = all bodies.
+Bytes are stored as for case_files (one asset, or base64 text parts of 3 MB in order). No case, no run, no worker firing.
+Intake into `library/` is done by the owner's own session, on the owner's word, never by a worker: join the bytes, compare sha256 with
+the library (a duplicate is not added: `library_path` = the existing file, `note` says so), read it, split a file over 95 MB
+(GitHub refuses 100 MB), add it under the matching subfolder and to its INDEX, commit, push; then set `library_path` (and `note`).
+The page removes the bytes of a row on the owner's click; a row with `library_path` stays without them.
+A worker does not read `ref_files`: it uses `library/` only.

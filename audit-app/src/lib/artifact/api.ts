@@ -9,7 +9,7 @@
 //   nothing reserved, max_parallel 1; /api/engine/* → not served (the cloud worker writes the db directly);
 //   monthly budget gate (402) and the GitHub/AI-key "Settings" gate (412) → never refused.
 import { ApiError } from '../api';
-import { auditBodyOf, AUDIT_FY_RE, AUDIT_STAGE_RUNNING, AUDIT_TOPICS, upvibhagFor, DESKS, OFFICE_OUTPUT_KEYS, OFFICE_WORK_TYPE, WORK_TYPES } from '../constants';
+import { auditBodyOf, REF_KINDS, AUDIT_FY_RE, AUDIT_STAGE_RUNNING, AUDIT_TOPICS, upvibhagFor, DESKS, OFFICE_OUTPUT_KEYS, OFFICE_WORK_TYPE, WORK_TYPES } from '../constants';
 import { cap, isDbFail, needDb, nowIso, type AssetErr, type DbErr, type McpErr } from './runtime';
 import { getRow, grFiles, grStoragePath, insertRow, listRows, patchRow, queryRows, setActor, viewer, type GrFile, type Row } from './db';
 import { UPLOAD_MAX_BYTES, UPLOAD_MAX_MB } from '../limits';
@@ -46,6 +46,7 @@ const UPLOAD_TYPES: Record<string, string> = { '.pdf': 'application/pdf', '.doc'
   '.csv': 'text/csv', '.ppt': 'application/vnd.ms-powerpoint',
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation', '.txt': 'text/plain' };
 const BAD_OFFICE_FILE_TYPE = 'हा फाइल-प्रकार स्वीकारता येत नाही. कृपया PDF, Word, Excel, CSV, PPT, TXT किंवा प्रतिमा फाइल जोडावी, ही विनंती.';
+const BAD_REF_FILE = 'हा फाइल-प्रकार स्वीकारता येत नाही. कृपया PDF, Word, Excel किंवा प्रतिमा (JPG / PNG / TIF) फाइल जोडावी, ही विनंती.';
 const BAD_FILE_TYPE = 'हा फाइल-प्रकार स्वीकारता येत नाही. कृपया PDF, Word (DOC / DOCX) किंवा प्रतिमा (JPG / PNG / TIF) फाइल जोडावी, ही विनंती.';
 const CLOSED_STAGE = 'बंद';
 const CASE_CLOSED = 'हे प्रकरण बंद आहे. प्रक्रिया सुरू करण्यापूर्वी कृपया प्रकरणाचा टप्पा बदलावा, ही विनंती.';
@@ -903,6 +904,42 @@ async function artifactUploadRaw(caseId: number, kind: string, file: File, onPro
   return { ...f, letter_updated, pending_letters } as unknown as { id: number };
 }
 
+// ---------- संदर्भ साहित्य: reference documents (ref_files/<id>), no case and no run ----------
+const REF_EXT = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.jpg', '.jpeg', '.png', '.tif', '.tiff'];
+/** Stores one reference document. The same name and size already there = not stored again (`duplicate`). */
+export const artifactRefUpload = guard(artifactRefUploadRaw);
+async function artifactRefUploadRaw(kind: string, bodyType: string, file: File, onProgress?: (pct: number) => void): Promise<{ id: number; duplicate?: boolean }> {
+  const v = await viewer();
+  if (!v.canWrite) fail(403, 'read-only', { reason: READ_ONLY });
+  const name = file.name;
+  if (!REF_KINDS.some(k => k.id === kind) || (bodyType && !auditBodyOf(bodyType)) || !name || /[\\/]/.test(name)) bad('kind, body_type, name required');
+  if (file.size > MAX_UPLOAD) bad(`file over ${UPLOAD_MAX_MB} MB`, 413);
+  const ext = (/\.[A-Za-z0-9]{1,8}$/.exec(name) || [''])[0].toLowerCase();
+  if (!REF_EXT.includes(ext) || !magicOk(ext, new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) bad(BAD_REF_FILE);
+  const same = (await listRows('ref_files')).find(r => r.original_name === name && Number(r.size_bytes) === file.size);
+  if (same) return { id: Number(same.id), duplicate: true };
+  const stored = await storeWithRoom(file, UPLOAD_TYPES[ext], onProgress);
+  bumpStorage();
+  const f = await insertRow('ref_files', { kind, body_type: bodyType, original_name: name, uploaded_by: await me(), ...stored, content_type: UPLOAD_TYPES[ext], size_bytes: file.size });
+  onProgress?.(100);
+  return { id: Number(f.id) };
+}
+/** Removes a reference document from the page. One already in the library stays there; its row stays too, without bytes. */
+async function removeRef(id: number) {
+  const v = await viewer();
+  if (!v.canWrite) fail(403, 'read-only', { reason: READ_ONLY });
+  const r = await getRow('ref_files', id);
+  if (!r) return { ok: true };
+  const ref = (await needDb()).doc(`ref_files/${id}`);
+  const p = pointer(r);
+  if (r.library_path) await ref.update({ asset_id: null, asset_parts: null });
+  else await ref.delete();
+  const assets = await cap('assets');
+  if (assets && p) await dropAssets(assets, p.parts || [p.id!], new Map());
+  bumpStorage();
+  return { ok: true };
+}
+
 /** {url, name} of a case file: "/_blob/<id>" for one asset; an object URL of the joined parts otherwise. */
 export const artifactFileUrl = guard(artifactFileUrlRaw);
 async function artifactFileUrlRaw(id: number): Promise<{ url: string; name: string }> {
@@ -1103,6 +1140,8 @@ export async function artifactApi<T>(path: string, opt: { method?: string; body?
     if ((m = /^\/api\/run\/(\d+)\/checked$/.exec(p)) && M === 'PATCH') return checkWarning(Number(m[1]), b);
     if (p === '/api/gr/request' && M === 'POST') return grRequestApi(b);
     if (p === '/api/gr/requests' && M === 'GET') return grRequests();
+    if (p === '/api/refs' && M === 'GET') return (await listRows('ref_files')).sort((a, b) => Number(b.id) - Number(a.id));
+    if ((m = /^\/api\/refs\/(\d+)$/.exec(p)) && M === 'DELETE') return removeRef(Number(m[1]));
     if (p === '/api/storage' && M === 'GET') return getStorageUsage();
     if (p === '/api/storage/files' && M === 'GET') return storedFiles();
     if (p === '/api/storage/remove' && M === 'POST') return removeFiles((opt.body as Row | undefined)?.ids);

@@ -92,7 +92,7 @@ function OutputPicker({ value, onChange }: { value: OfficeOutputKey[]; onChange:
   );
 }
 
-function FilePick({ label, hint, files, onChange, multiple = true }: { label: string; hint: string; files: File[]; onChange: (f: File[]) => void; multiple?: boolean }) {
+export function FilePick({ label, hint, files, onChange, multiple = true, max = MAX_FILES, accept = OFFICE_ACCEPT }: { label: string; hint: string; files: File[]; onChange: (f: File[]) => void; multiple?: boolean; max?: number; accept?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div>
@@ -104,12 +104,12 @@ function FilePick({ label, hint, files, onChange, multiple = true }: { label: st
         ref={ref}
         type="file"
         multiple={multiple}
-        accept={OFFICE_ACCEPT}
+        accept={accept}
         className="sr-only"
         aria-label={label}
         onChange={e => {
           const add = Array.from(e.target.files || []);
-          onChange(multiple ? [...files, ...add].slice(0, MAX_FILES) : add.slice(0, 1));
+          onChange(multiple ? [...files, ...add].slice(0, max) : add.slice(0, 1));
           if (ref.current) ref.current.value = '';
         }}
       />

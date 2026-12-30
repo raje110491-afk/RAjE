@@ -84,6 +84,14 @@ export const AUDIT_BODY_TYPES: { id: AuditBodyType; label: string; vibhag: (type
 ];
 /** The older id 'np' (नगरपंचायत) reads as 'npr'. */
 export const auditBodyOf = (id: string | null | undefined) => AUDIT_BODY_TYPES.find(b => b.id === (id === 'np' ? 'npr' : id));
+/** संदर्भ साहित्य (ref_files): what a reference upload is. */
+export const REF_KINDS = [
+  { id: 'gr', label: 'शासन निर्णय / परिपत्रक' },
+  { id: 'act', label: 'अधिनियम / नियम' },
+  { id: 'code', label: 'लेखासंहिता' },
+  { id: 'checklist', label: 'तपासणी सूची' },
+  { id: 'other', label: 'इतर संदर्भ' },
+] as const;
 export const AUDIT_TOPICS = [
   'निविदा व खरेदी', 'विकास कामे (बांधकाम)', 'नोंदवह्या व नमुने', 'वेतन देयके', 'निवृत्तिवेतन देयके', 'इतर देयके',
   'जमा व वसुली', 'अनुदाने (वित्त आयोग इ.)',

@@ -19,6 +19,13 @@ export interface Case {
   /** set = the case was deleted; only this marker is left (api.ts deleteCase) */
   deleted_at?: string | null;
 }
+/** संदर्भ साहित्य: a reference document the auditor uploaded, until and after it is put in library/ (AUDIT_CONTRACT.md). */
+export interface RefFile {
+  id: number; kind: string; body_type: string; original_name: string; size_bytes: number; created_at: string;
+  asset_id: string | null; asset_parts: string[] | null;
+  /** set when the file is in library/ (its path there; a set of parts: the first) */
+  library_path?: string | null; note?: string | null;
+}
 export interface CaseFile {
   id: number; case_id: number; kind: string; storage_path: string; original_name: string;
   version: number; uploaded_by: string | null; created_at: string;

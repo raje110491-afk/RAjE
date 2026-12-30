@@ -48,6 +48,7 @@ const Home = lazyRetry(loadHome);
 const NewProposal = lazyRetry(() => import('./pages/NewProposal'));
 const Cases = lazyRetry(loadCases);
 const CaseDetail = lazyRetry(loadCaseDetail);
+const Reference = lazyRetry(() => import('./pages/Reference'));
 const GrLibrary = lazyRetry(() => import('./pages/GrLibrary'));
 const RegisterSearch = lazyRetry(() => import('./pages/RegisterSearch'));
 const Settings = lazyRetry(() => import('./pages/Settings'));
@@ -108,6 +109,7 @@ function Ready() {
             <Route path="new-proposal" element={<Suspense fallback={<PageFallback />}><NewProposal /></Suspense>} />
             <Route path="cases" element={<Suspense fallback={<PageFallback />}><Cases /></Suspense>} />
             <Route path="cases/:id" element={<Suspense fallback={<PageFallback />}><CaseDetail /></Suspense>} />
+            <Route path="reference" element={<Suspense fallback={<PageFallback />}><Reference /></Suspense>} />
             <Route path="gr" element={<Suspense fallback={<PageFallback />}><GrLibrary /></Suspense>} />
             <Route path="search" element={<Suspense fallback={<PageFallback />}><RegisterSearch /></Suspense>} />
             <Route path="office" element={<Navigate to="/" replace />} />

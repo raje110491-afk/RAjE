@@ -57,6 +57,8 @@ function defaults(table: string): Row {
         category: 'इतर', stage: 'प्राप्त', priority: 'सामान्य', created_at: t, updated_at: t };
     case 'case_files':
       return { version: 1, uploaded_by: null, created_at: t };
+    case 'ref_files':
+      return { library_path: null, note: null, uploaded_by: null, created_at: t };
     case 'runs':
       return { ...NULLS('step,started_at,finished_at,instructions,log_url,summary,letter_needed,created_by,cost_usd,num_turns,duration_s,last_step,outputs,dispatched_at,edit_target,edit_message,edit_attachments,edit_result,config_taken_at,step_at,dispatch_error,dispatch_unsure'),
         dispatch_tries: 0, state: 'queued', essential_points: [], grs_attached: [], grs_missing: [], warnings: [], kind: 'full', created_at: t };

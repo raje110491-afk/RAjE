@@ -74,4 +74,6 @@ The page removes the bytes of a row on the owner's click; a row with `library_pa
 A ZIP (`application/zip`, `zip_files` = files inside) is stored whole. At the intake it is opened in a new empty directory (paths that
 leave it refused, inner ZIPs opened too); each file inside is handled as above, its folder names (the विभाग) kept in the library path and
 INDEX; `library_path` = the folder, `note` = how many added / already there / unreadable.
-A worker does not read `ref_files`: it uses `library/` only.
+A row with `library_path` null and a `note` that starts with "खाजगी संदर्भ" = private reference: the file is kept on the page only and is
+never committed to this repository. Its bytes must not be removed.
+A worker uses `library/`, plus the private references (read only, tools/work_rules/audit.md). It reads no other `ref_files` row.

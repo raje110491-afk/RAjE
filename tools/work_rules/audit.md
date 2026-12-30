@@ -49,6 +49,13 @@ Short names used below:
   limits: use the one in force on the date of the transaction.
 - Audit quantum, selected months, tour and staff matters in these orders never appear in any output.
 
+**Private references (on the page only): `ref_files` rows whose `note` starts with "खाजगी संदर्भ"** and whose `body_type` is that of the case
+(zp also for ps) or "".
+- Download by `asset_id` (docs/WORKER.md §1) to a folder outside the repository. Use as background on what to check, like the Directorate
+  checklists above. Read page images: the text layer can be wrongly encoded.
+- Never commit the file, its text or a summary of it (`cases/desk-<id>/` included). Never quote, cite or name it in any output, run summary or warning.
+- Not readable -> go on without it; it never stops a run.
+
 **Past objections: `03_lekhapariksha_ahwal/AKSHEP_SUCHI.tsv` + `03_lekhapariksha_ahwal/ocr_text/`, read them before drafting.**
 What earlier Local Fund audits found on the same kind of transaction: the 51st review report of the PRI accounts (2021-22, laid before the
 पंचायत राज समिती; every para of chapters 3-5) and municipal council / nagar panchayat audit reports.

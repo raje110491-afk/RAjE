@@ -24,7 +24,7 @@ import {
 import { fmtBytes, fmtDateTime } from '../lib/format';
 import type { Case, CaseFile, Run } from '../lib/types';
 import { districtNames } from '../lib/districts';
-import { useVoice } from '../lib/voice';
+import { VoiceInput, VoiceTextarea } from '../components/VoiceInput';
 import { useToast } from '../components/Toast';
 import { useRuns, RunNotStarted } from '../components/RunProgress';
 import { Chip, Empty, Field, Modal, Progress, Section, Spinner } from '../components/ui';
@@ -34,6 +34,18 @@ const ARTIFACT = import.meta.env.VITE_BACKEND === 'artifact';
 const INSTR_MAX = 3000; // + the audit details line (the run instruction limit is 4000)
 const MAX_FILES = 25;
 const UPLOAD_LABEL = 'कागदपत्रे जोडा (प्रशासकीय मान्यता, तांत्रिक मान्यता, अंदाजपत्रक, मोजमाप पुस्तिका, पूर्णत्व प्रमाणपत्र, देयके, निविदा कागदपत्रे, नोंदवह्या)';
+/** विशेष सूचना of a new case whose upload stopped half-way: used when the audit is started from the case page. */
+const noteKey = (id: number) => `case-note-${id}`;
+function waitingNote(id: number, set?: string): string {
+  try {
+    if (set === undefined) return sessionStorage.getItem(noteKey(id)) || '';
+    if (set.trim()) sessionStorage.setItem(noteKey(id), set.trim()); else sessionStorage.removeItem(noteKey(id));
+  } catch { /* storage off */ }
+  return '';
+}
+const taskText = (note: string) => (note.trim() ? `${DEFAULT_INSTR}\n${SPECIAL_PREFIX}\n${note.trim()}` : DEFAULT_INSTR);
+/** Line before the auditor's own words: the worker follows each of them (docs/WORKER.md §3 step 1). */
+const SPECIAL_PREFIX = 'विशेष सूचना (कटाक्षाने पालन करावे):';
 const DEFAULT_INSTR = 'जोडलेल्या कागदपत्रांचे वरील लेखापरीक्षा विषयांनुसार, संबंधित लेखासंहिता, अधिनियम व शासन निर्णयांच्या आधारे लेखापरीक्षण करून त्रुटींवर लेखापरीक्षा आक्षेप तयार करावेत.';
 
 /** Financial years offered: the current one and the 9 before it ("2026-27", "2025-26" …). */
@@ -54,9 +66,9 @@ export function auditTitle(a: Pick<AuditInfo, 'body_type' | 'body_name' | 'taluk
 /** The audit details as the first lines of the run instruction (the worker reads `instructions`; AUDIT_CONTRACT.md). */
 export function auditInstruction(a: AuditInfo, text: string): string {
   const type = auditBodyOf(a.body_type)?.label || '____';
-  const missing = !a.body_type || !a.body_name || !a.taluka || !a.district || !a.fy;
+  const missing = !a.body_type || !a.body_name || !a.fy;
   return [
-    `लेखापरीक्षण प्रकरण: ${a.vibhag || '____'} — ${type}: ${a.body_name || '____'}; तालुका: ${a.taluka || '____'}; जिल्हा: ${a.district || '____'}; वित्तीय वर्ष: ${a.fy || '____'}`,
+    `लेखापरीक्षण प्रकरण: ${a.vibhag || '____'} — ${type}: ${a.body_name || '____'}${a.taluka ? `; तालुका: ${a.taluka}` : ''}${a.district ? `; जिल्हा: ${a.district}` : ''}; वित्तीय वर्ष: ${a.fy || '____'}`,
     `लेखापरीक्षा विषय: ${a.topics.length ? a.topics.join(', ') : 'सर्व'}`,
     ...(hasUpvibhag(a.body_type) ? [`उपविभाग: ${a.upvibhag?.length ? a.upvibhag.join(', ') : 'सर्व'}`] : []),
     ...(missing ? ['वरील ____ असलेली माहिती जोडलेल्या कागदपत्रांत स्पष्ट असल्यास तेथून घ्यावी; नसल्यास ____ ठेवावी.'] : []),
@@ -159,8 +171,9 @@ function tidyAudit(a: AuditInfo): AuditInfo {
 }
 const toIso = (d = '') => d.split('/').reverse().join('-');
 
-/** The case's own facts: the new-case form and "माहिती दुरुस्त करा". Nothing is compulsory. */
-function AuditFields({ value: a, onChange }: { value: AuditInfo; onChange: (a: AuditInfo) => void }) {
+/** The case's own facts: the new-case form and "माहिती दुरुस्त करा". Nothing is compulsory. तालुका / जिल्हा are not
+ *  asked (owner 30.12.2026); older cases keep theirs. */
+function AuditFields({ value: a, onChange, disabled, onStart }: { value: AuditInfo; onChange: (a: AuditInfo) => void; disabled?: boolean; onStart?: () => void }) {
   const set = (p: Partial<AuditInfo>) => onChange({ ...a, ...p });
   const fys = useMemo(() => { const l = fyOptions(); return a.fy && !l.includes(a.fy) ? [...l, a.fy] : l; }, [a.fy]);
   return (
@@ -176,15 +189,10 @@ function AuditFields({ value: a, onChange }: { value: AuditInfo; onChange: (a: A
             ))}
           </select>
         </Field>
-        <Field label="संस्थेचे नाव">
-          <input className="input" maxLength={200} value={a.body_name} onChange={e => set({ body_name: e.target.value })} placeholder="उदा. मौजे शिरजगाव" />
-        </Field>
-        <Field label="तालुका">
-          <input className="input" maxLength={200} value={a.taluka} onChange={e => set({ taluka: e.target.value })} placeholder="उदा. चांदूर बाजार" />
-        </Field>
-        <Field label="जिल्हा">
-          <input className="input" maxLength={200} value={a.district} onChange={e => set({ district: e.target.value })} placeholder="उदा. अमरावती" />
-        </Field>
+        <div>
+          <label className="label" htmlFor="body-name">संस्थेचे नाव</label>
+          <VoiceInput id="body-name" placeholder="उदा. मौजे शिरजगाव" voice={{ what: 'संस्थेचे नाव', value: a.body_name, onChange: v => set({ body_name: v }), max: 200, disabled, onStart }} />
+        </div>
         <Field label="वित्तीय वर्ष">
           <select className="input" aria-label="वित्तीय वर्ष" value={a.fy} onChange={e => set({ fy: e.target.value })}>
             <option value="">— नमूद नाही —</option>
@@ -232,7 +240,7 @@ function EditCase({ c, onClose }: { c: Case; onClose: () => void }) {
     <Modal open onClose={onClose} title="प्रकरणाची माहिती दुरुस्त करा" wide>
       <form className="space-y-4" onSubmit={e => void save(e)}>
         <p className="text-sm text-slate-600 dark:text-slate-300">ही माहिती पुढील कामात वापरली जाईल. आधी तयार झालेल्या फाइलमध्ये बदल हवा असल्यास AI सहाय्यकाला सांगावे.</p>
-        <AuditFields value={a} onChange={setA} />
+        <AuditFields value={a} onChange={setA} disabled={busy} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={onClose}>रद्द करा</button>
           <button className="btn-primary" disabled={busy}>{busy && <Spinner className="h-4 w-4" />} जतन करा</button>
@@ -242,12 +250,25 @@ function EditCase({ c, onClose }: { c: Case; onClose: () => void }) {
   );
 }
 
+const DRAFT_KEY = 'new-case-draft';
+const dropDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* storage off */ } };
+function readDraft(): { a: AuditInfo; instr: string } | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+    return d && typeof d.instr === 'string' && d.a && typeof d.a.body_name === 'string' && Array.isArray(d.a.topics) ? d : null;
+  } catch { return null; }
+}
+
 function NewTask() {
   const { refresh } = useData();
   const toast = useToast();
   const nav = useNavigate();
-  const [a, setA] = useState<AuditInfo>(() => ({ body_type: '', vibhag: '', body_name: '', taluka: '', district: '', fy: fyOptions()[1], topics: [], upvibhag: [], hmm_no: '', hmm_date: '' }));
-  const [instr, setInstr] = useState('');
+  const [draft] = useState(readDraft);
+  const [a, setA] = useState<AuditInfo>(() => draft?.a ?? { body_type: '', vibhag: '', body_name: '', taluka: '', district: '', fy: fyOptions()[1], topics: [], upvibhag: [], hmm_no: '', hmm_date: '' });
+  const [instr, setInstr] = useState(draft?.instr ?? '');
+  // the first microphone permission reloads the page: what is already filled in comes back (not the chosen files)
+  const keep = () => { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ a, instr })); } catch { /* storage off */ } };
+  useEffect(() => { dropDraft(); return dropDraft; }, []);
   const [docs, setDocs] = useState<File[]>([]);
   const [tpl, setTpl] = useState<File[]>([]);
   const [outs, setOuts] = useState<OfficeOutputKey[]>(AUDIT_DEFAULT_OUTPUTS);
@@ -266,7 +287,9 @@ function NewTask() {
         body: { subject: auditTitle(audit), work_type: OFFICE_WORK_TYPE, desk: audit.body_type || undefined, category: audit.vibhag || undefined, office: audit.body_name || undefined, audit },
       });
       caseId = c.id;
-      await uploadAndRun(c.id, docs, tpl, auditInstruction(audit, instr.trim() || DEFAULT_INSTR), outs, setBusy);
+      waitingNote(c.id, instr);
+      await uploadAndRun(c.id, docs, tpl, auditInstruction(audit, taskText(instr)), outs, setBusy);
+      waitingNote(c.id, '');
       toast('लेखापरीक्षण सुरू झाले. आक्षेपांची फाइल याच प्रकरणात मिळेल.');
       await refresh();
       nav(`/office/${c.id}`);
@@ -284,18 +307,14 @@ function NewTask() {
     <Section title="➕ नवीन लेखापरीक्षण प्रकरण">
       <form className="space-y-4" onSubmit={e => void submit(e)}>
         <p className="text-sm text-slate-600 dark:text-slate-300">कोणतीही माहिती सक्तीची नाही. रिकामी माहिती कागदपत्रांत स्पष्ट असल्यास तेथून घेतली जाईल.</p>
-        <AuditFields value={a} onChange={setA} />
+        <AuditFields value={a} onChange={setA} disabled={!!busy} onStart={keep} />
         <FilePick label={UPLOAD_LABEL} hint={`PDF, JPG, PNG, TIF, Word (DOCX), Excel (XLSX) — एका वेळी जास्तीत जास्त ${MAX_FILES} फाइल्स, एकूण ${UPLOAD_TOTAL_MB} MB पर्यंत.`} files={docs} onChange={setDocs} />
-        <FilePick label="आक्षेपाचा नमुना / साचा (असल्यास)" hint="याच नमुन्यात आक्षेप तयार केले जातील." files={tpl} onChange={setTpl} multiple={false} />
-        <Field label="विशेष सूचना (असल्यास)" hint={`${instr.length}/${INSTR_MAX} अक्षरे`}>
-          <textarea
-            className="input min-h-[6rem]"
-            maxLength={INSTR_MAX}
-            value={instr}
-            onChange={e => setInstr(e.target.value)}
-            placeholder={`रिकामे ठेवल्यास: ${DEFAULT_INSTR}`}
-          />
-        </Field>
+        <FilePick label="आक्षेपाचा नमुना / साचा (असल्यास)" hint={`एकापेक्षा जास्त फाइल्स निवडता येतील (जास्तीत जास्त ${MAX_FILES}). नमुन्यातील शब्दरचना आक्षेपांसाठी वापरली जाईल; वेगळी मांडणी हवी असल्यास विशेष सूचनेत नमूद करावे.`} files={tpl} onChange={setTpl} accept={`${OFFICE_ACCEPT},.doc,.xls`} />
+        <div>
+          <label className="label" htmlFor="special-instr">विशेष सूचना (असल्यास)</label>
+          <VoiceTextarea id="special-instr" placeholder="उदा. फक्त निविदा प्रक्रियेची तपासणी करावी" voice={{ what: 'विशेष सूचना', value: instr, onChange: setInstr, max: INSTR_MAX, disabled: !!busy, onStart: keep }} />
+          <span className="mt-1 block text-sm text-slate-500 dark:text-slate-400">या सूचनांचे कटाक्षाने पालन केले जाईल. {instr.length}/{INSTR_MAX} अक्षरे</span>
+        </div>
         <OutputPicker value={outs} onChange={setOuts} />
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="btn-primary" disabled={!!busy}>
@@ -315,7 +334,7 @@ function stateChip(r: Run | undefined) {
 }
 
 /** Lower case, Devanagari digits as 0-9 ("२०२४-२५" finds 2024-25). */
-const norm = (t: string) => t.normalize('NFC').toLowerCase().replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966));
+const norm = (t: string) => t.normalize('NFC').toLowerCase().replace(/[।.,?!]+(?=\s|$)/g, ' ').replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966));
 const typeOf = (c: Case) => auditBodyOf(auditOf(c)?.body_type || c.desk)?.id ?? '';
 
 /** The last work of the case failed, or could not be started. */
@@ -387,25 +406,6 @@ function FilterTabs({ title, value, onChange, items }: { title: string; value: s
   );
 }
 
-/** Search box with a microphone: what is spoken (Marathi) is typed into it. */
-function CaseSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const toast = useToast();
-  const voice = useVoice(onChange, t => toast(t, 'err'));
-  return (
-    <div>
-      <div className="flex gap-2">
-        <input id="case-search" type="search" className="input min-w-0 flex-1" aria-label="प्रकरण शोधा" placeholder="शोधा: संस्थेचे नाव, तालुका, जिल्हा किंवा वर्ष" value={value} onChange={e => { voice.stop(); onChange(e.target.value); }} />
-        {voice.available && (
-          <button type="button" className={voice.on ? 'btn-danger shrink-0 !px-3' : 'btn-ghost shrink-0 !px-3'} aria-pressed={voice.on} aria-label={voice.on ? 'ऐकणे थांबवा' : 'बोलून टाईप करा'} title={voice.on ? 'ऐकणे थांबवा' : 'बोलून टाईप करा'} onClick={voice.toggle}>
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-          </button>
-        )}
-      </div>
-      <p className={voice.on ? 'mt-1 text-sm font-semibold text-red-700 dark:text-red-300' : 'sr-only'} role="status">{voice.on ? 'ऐकत आहे… बोलावे. बोलणे पूर्ण झाल्यावर माईक पुन्हा दाबावा.' : ''}</p>
-    </div>
-  );
-}
-
 /** The cases by type of local body (tabs with their counts, grouped in the list), plus a word search. */
 function TaskList() {
   const { officeCases, loading } = useData();
@@ -433,7 +433,7 @@ function TaskList() {
     <Section title={`लेखापरीक्षण प्रकरणे (${total})`} right={failed.length > 0 && <button type="button" className="btn-ghost" onClick={() => setDel({ list: failed, bulk: true })}>अयशस्वी प्रकरणे काढा ({failed.length})</button>}>
       {del && <DeleteCases {...del} onClose={() => setDel(null)} />}
       <div className="mb-3 space-y-3">
-        <CaseSearch value={q} onChange={setQ} />
+        <VoiceInput id="case-search" type="search" aria-label="प्रकरण शोधा" placeholder="शोधा: संस्थेचे नाव किंवा वर्ष" voice={{ what: 'प्रकरण शोधा', value: q, onChange: setQ, replace: true }} />
         <FilterTabs title="संस्थेचे प्रकार" value={type} onChange={setType} items={[{ id: '', label: 'सर्व', n: found.length }, ...groups.filter(g => g.id).map(g => ({ id: g.id, label: g.label, n: g.rows.length }))]} />
       </div>
       {loading && !all.length ? (
@@ -511,13 +511,16 @@ function AddDocs({ c, hasInputs, hasResult, working, onChanged }: { c: Case; has
   const [busy, setBusy] = useState('');
   const [confirm, setConfirm] = useState(false);
   const a = auditOf(c);
+  const note = waitingNote(c.id);
   async function start() {
     setConfirm(false);
     setBusy('फाइल्स तपासत आहे…');
     const problem = await uploadProblem(docs);
     if (problem) { toast(problem, 'err'); setBusy(''); return; }
     try {
-      await uploadAndRun(c.id, docs, [], a ? auditInstruction(a, DEFAULT_INSTR) : DEFAULT_INSTR, AUDIT_DEFAULT_OUTPUTS, setBusy);
+      const text = taskText(waitingNote(c.id));
+      await uploadAndRun(c.id, docs, [], a ? auditInstruction(a, text) : text, AUDIT_DEFAULT_OUTPUTS, setBusy);
+      waitingNote(c.id, '');
       toast('लेखापरीक्षण सुरू झाले. आक्षेपांची फाइल याच प्रकरणात मिळेल.');
       setDocs([]);
     } catch (err) {
@@ -540,6 +543,7 @@ function AddDocs({ c, hasInputs, hasResult, working, onChanged }: { c: Case; has
             : working ? <span className="text-sm text-slate-500 dark:text-slate-400">काम चालू आहे — ते पूर्ण झाल्यावर सुरू करता येईल.</span>
             : !docs.length && !hasInputs ? <span className="text-sm text-slate-500 dark:text-slate-400">आधी फाइल्स निवडाव्यात.</span> : null}
         </div>
+        {note && <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-100 p-2 text-sm dark:bg-navy-800"><b>विशेष सूचना (सोबत पाठवली जाईल):</b> {note}</p>}
         {hasResult && !docs.length && (
           <details>
             <summary className="cursor-pointer text-sm font-semibold">अधिक</summary>
@@ -618,8 +622,8 @@ function AuditFacts({ c, a }: { c: Case; a: AuditInfo | null }) {
     ['विभाग', a?.vibhag || c.category || '____'],
     ['संस्था प्रकार', auditBodyOf(a?.body_type || c.desk)?.label || '____'],
     ['संस्थेचे नाव', a?.body_name || c.office || '____'],
-    ['तालुका', a?.taluka || '____'],
-    ['जिल्हा', a?.district || '____'],
+    ...(a?.taluka ? [['तालुका', a.taluka] as [string, string]] : []),
+    ...(a?.district ? [['जिल्हा', a.district] as [string, string]] : []),
     ['वित्तीय वर्ष', a?.fy || '____'],
     ['अर्ध समास क्र. व दिनांक', [a?.hmm_no, a?.hmm_date].filter(Boolean).join(', ') || '____'],
     ['लेखापरीक्षा विषय', a?.topics?.length ? a.topics.join(', ') : 'सर्व'],

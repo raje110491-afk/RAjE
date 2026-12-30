@@ -144,13 +144,13 @@ with sync_playwright() as p:
     check('restart asks; "नको" starts nothing', len([k for k in dump() if k.startswith('runs/')]) == n)
     pg.get_by_role('button', name='दुरुस्त करा').click()
     d = pg.get_by_role('dialog')
-    d.get_by_label('तालुका', exact=True).fill('चांदूर बाजार')
+    check('no taluka / district fields', d.get_by_text('तालुका', exact=True).count() == 0)
     d.get_by_label('संस्था प्रकार', exact=True).select_option('gp')
     shot('8-edit')
     d.get_by_role('button', name='जतन करा').click()
-    pg.get_by_role('heading', name='शिरजगाव ग्रामपंचायत, ता. चांदूर बाजार').wait_for()
+    pg.get_by_role('heading', name='ग्रामपंचायत').first.wait_for()
     c = dump()[f'cases/{cid}']
-    check('case facts corrected', c['desk'] == 'gp' and c['audit']['taluka'] == 'चांदूर बाजार' and c['audit']['hmm_no'] == '9', str(c))
+    check('case facts corrected', c['desk'] == 'gp' and c['audit']['hmm_no'] == '9', str(c))
     check('no horizontal page scroll at the end', hs())
     pg.screenshot(path=f'{OUT}/pv-{MODE}-9-full.png', full_page=True)
     # a failed case: its button, the confirmation, gone from the list; the finished one stays

@@ -11,7 +11,7 @@ path is the office-type case of docs/WORKER.md §3, so `tools/desk_publish.py` e
 | संस्था प्रकार | `desk` (and `audit.body_type`) | `gp` ग्रामपंचायत, `ps` पंचायत समिती, `zp` जिल्हा परिषद, `npr` नगर परिषद (नगरपरिषद and नगरपंचायत together; old rows may hold `np`), `misc` संकीर्ण संस्था (any other body) |
 | विभाग | `category` (and `audit.vibhag`) | `ग्रामविकास` (gp, ps, zp) / `नगरविकास` (npr) / `इतर` (misc) |
 | संस्थेचे नाव | `office` (and `audit.body_name`) | text |
-| तालुका, जिल्हा | `audit.taluka`, `audit.district` | text, may be "" |
+| तालुका, जिल्हा | `audit.taluka`, `audit.district` | text, may be ""; not asked since 30.12.2026, only older cases have them |
 | वित्तीय वर्ष | `audit.fy` | `YYYY-YY`, e.g. `2024-25` |
 | लेखापरीक्षा विषय | `audit.topics` | subset, in this order: निविदा व खरेदी, विकास कामे (बांधकाम), नोंदवह्या व नमुने, वेतन देयके, निवृत्तिवेतन देयके, इतर देयके, जमा व वसुली, अनुदाने (वित्त आयोग इ.); `[]` = all |
 | title | `subject` | `<नाव> <प्रकार>, ता. <तालुका>, जि. <जिल्हा> — वित्तीय वर्ष <fy>` |
@@ -21,15 +21,15 @@ path is the office-type case of docs/WORKER.md §3, so `tools/desk_publish.py` e
 unknown keys / topics dropped, `vibhag` derived from `body_type`). No field is compulsory: "" = not given.
 
 ## Inputs and run
-- Uploaded documents: `case_files` kind `extra_doc`; an optional objection format: kind `template`. The upload picker
+- Uploaded documents: `case_files` kind `extra_doc`; optional objection formats (one or more): kind `template`. The upload picker
   accepts pdf, jpg/jpeg, png, tif/tiff, docx, xlsx (storage as in README: PDF/JPEG/PNG ≤ 32 MiB = one asset, the rest
   base64 parts).
 - Run: `runs` `kind: "full"`, `outputs` ⊆ `["docx", "xlsx", "pdf"]` (default `["docx"]`). `instructions` always start with
   the audit details, so a worker that reads only the run has them:
   ```
-  लेखापरीक्षण प्रकरण: <विभाग> — <प्रकार>: <नाव>; तालुका: <..|____>; जिल्हा: <..|____>; वित्तीय वर्ष: <fy>
+  लेखापरीक्षण प्रकरण: <विभाग> — <प्रकार>: <नाव>[; तालुका: <..>][; जिल्हा: <..>]; वित्तीय वर्ष: <fy>
   लेखापरीक्षा विषय: <topics, comma-separated | सर्व>
-  <the auditor's instruction, or the default: audit the attached documents by topic under the accounts codes, Acts and GRs and write objections>
+  <the default task, then, when the auditor gave some, the line "विशेष सूचना (कटाक्षाने पालन करावे):" and their words; the default: audit the attached documents by topic under the accounts codes, Acts and GRs and write objections>
   ```
 - `runs.audit_codes` (written by the page when a run is asked) = `{lekhaparikshak, audit_karyalay, hmm_no, hmm_date}` from
   the auditor's profile (`members.auditor_code`, `office_code`) and `cases.audit`; "" = not given.

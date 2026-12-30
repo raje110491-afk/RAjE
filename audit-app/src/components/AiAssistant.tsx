@@ -66,9 +66,9 @@ function ProposalChat({ id, onBack }: { id: number; onBack: () => void }) {
 
 /** Where the floating AI button is shown (owner decision 04.11.2026): every page for writers, except the नस्ती page and the
  *  case page (/cases/:id — there the header "AI सुधारणा" button is the one entry) and an office task page (/office/:id —
- *  its own AI सुधारणा-चॅट is on the page, 21.11.2026). Layout uses it for the bottom padding. */
+ *  its own AI सुधारणा-चॅट is on the page, 21.11.2026) and the new-case form (nothing to change yet; it covered the fields). Layout uses it for the bottom padding. */
 export const aiFabShown = (pathname: string, canWrite: boolean) =>
-  canWrite && !pathname.startsWith('/nasti') && !/^\/(cases|office)\/\d+/.test(pathname);
+  canWrite && !pathname.startsWith('/nasti') && pathname !== '/new' && !/^\/(cases|office)\/\d+/.test(pathname);
 
 export default function AiAssistant() {
   const canWrite = useCanWrite();

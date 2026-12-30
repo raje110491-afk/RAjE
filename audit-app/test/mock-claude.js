@@ -85,10 +85,10 @@
       const sp = window.__speech;
       sp.lang = this.lang;
       const say = t => this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] });
-      sp.say = say;
+      sp.say = say; sp.end = () => this.onend();
       const n = ++sp.starts;
       if (sp.fail) setTimeout(() => { this.onerror({ error: sp.fail }); this.onend(); }, 50);
-      else if (n === 1) { setTimeout(() => say('अमरावती'), 700); setTimeout(() => { say('अमरावती 2024.'); this.onend(); }, 900); }
+      else if (n === 1) { setTimeout(() => say('शिरजगाव'), 700); setTimeout(() => { say('शिरजगाव २०२४.'); this.onend(); }, 900); }
       else if (n === 2) setTimeout(() => { this.onerror({ error: 'no-speech' }); this.onend(); }, 300);
     }
     stop() { this.onend(); }

@@ -93,11 +93,20 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - Audit fields = the case's `audit` object (`body_type` gp / ps / zp / npr / misc, `vibhag`, `body_name`, `taluka`,
      `district`, `fy`, `topics` = लेखापरीक्षा विषय, `upvibhag` for zp / ps) — the contract's names win. The run
      `instructions` repeat them in their first lines ("लेखापरीक्षण प्रकरण: …", "लेखापरीक्षा विषय: …", "उपविभाग: …");
-     the rest is the auditor's task. No field is compulsory on the page. A field missing in both ("" / "____") -> taken from the uploaded documents when they
+     the rest is the auditor's task. तालुका / जिल्हा are not asked on the page since 30.12.2026: take them from the
+     documents where an objection needs them, no warning when absent. No field is compulsory on the page. A field missing in both ("" / "____") -> taken from the uploaded documents when they
      state it clearly (the same body, place, year on the documents themselves, never from a file name alone; warning naming the
      document and page it came from); the `body_type` found this way decides the code of step 3. The documents do not
      settle it -> "____" in the outputs + warning "पडताळणी अपूर्ण —
      प्रकरण: <field> नमूद नाही".
+   - **विशेष सूचना** (owner 30.12.2026: "कटाक्षाने पालन"): everything after the line "विशेष सूचना (कटाक्षाने पालन करावे):"
+     is binding for this run and every later run of the case (read the earlier `runs` of the case too; a newer instruction
+     wins over an older one). Copy it to `/tmp/r<run id>/work/suchana.md` as numbered points, one demand each (scope, works or
+     records to take or leave out, wording, layout, order, number of objections …). Before delivery check every point against
+     the finished file and correct what is not met. The `summary` says in one line how many were followed ("विशेष सूचना: 4
+     पैकी 4 पाळल्या"); a point that could not be met -> warning "विशेष सूचना <n> पाळता आली नाही — <कारण>". It cannot ask for
+     an invented provision, figure or date, nor for anything outside the audit (rules below). Spoken text can hold a wrongly
+     heard word: take the plain meaning; two readings that change the result -> the likelier one + a warning.
    - Codes of the format = run `audit_codes` {lekhaparikshak, audit_karyalay, hmm_no, hmm_date (dd/mm/yyyy)} -> spec
      `lekhaparikshak`, `audit_karyalay`, `hmm` of every objection; "" or no field -> "____" + one warning.
    - `outputs` ⊆ ["docx", "xlsx", "pdf"] (default ["docx"]; [] = answer only, in the summary); an unknown key -> dropped
@@ -105,7 +114,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    - Inputs = `E.newest(files, ("extra_doc", "template", "office_output"))` (newest version of each name), each
      downloaded (§1) to `E.unique_dst("/tmp/r<run id>", kind, original_name, taken)` = `/tmp/r<run id>/in/<kind>/<name>`
      (`import sys; sys.path.insert(0, 'tools'); import audit_io as E`). `extra_doc` = the uploaded documents;
-     `template` = a format / sample file. The objections are ALWAYS written in the one binding format of audit.md §1
+     `template` = a format / sample file (there can be several: read all of them). The objections are ALWAYS written in the one binding format of audit.md §1
      (tools/build_audit_objections.py); a template is read for the office's wording only, and its layout is used only when
      the instruction of this run says so in words.
    - Correction run: the instruction's first task line "बदल करायच्या फाइल्स: <name>, …" (सुधारणा-चॅट) -> only those

@@ -8,6 +8,7 @@ writes the audit objections (Word / Excel / PDF) back to the page.
 ## Binding files (read before any work)
 - docs/WORKER.md — the worker procedure for runs queued on the page (lock, queue, data access, audit run, archive, end).
 - tools/work_rules/audit.md — the audit method: objection format, checklists by body type, sources, language.
+- tools/work_rules/laghu_patbandhare.md — audit pack for the ZP minor irrigation department (read with audit.md).
 - tools/work_rules/office.md — rules for every output file (sources and figures, Excel, Word, fonts, no AI trace).
 - audit-app/AUDIT_CONTRACT.md + audit-app/src/lib/artifact/README.md — the page's data contract (it wins on field names).
 - docs/REF_INTAKE.md — reference material the owner gives: store in `library/`, push, verify, free the page space. Always

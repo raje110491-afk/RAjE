@@ -49,6 +49,8 @@ Short names used below:
   limits: use the one in force on the date of the transaction.
 - Audit quantum, selected months, tour and staff matters in these orders never appear in any output.
 
+**Department pack:** ZP / PS लघुपाटबंधारे (लघु सिंचन, जलसंधारण) case -> read tools/work_rules/laghu_patbandhare.md before §2.
+
 **Past objections: `03_lekhapariksha_ahwal/AKSHEP_SUCHI.tsv` + `03_lekhapariksha_ahwal/ocr_text/`, read them before drafting.**
 What earlier Local Fund audits found on the same kind of transaction: the 51st review report of the PRI accounts (2021-22, laid before the
 पंचायत राज समिती; every para of chapters 3-5) and municipal council / nagar panchayat audit reports.
@@ -211,8 +213,10 @@ ZP / PS (ZPC, works chapter rules 100-185, pdf pp. 41-66):
 38. Tenders always sealed, advertised (newspaper / gazette / public places); notice contents (अ)-(ह); right to reject; open
    opening; earnest money as notified; solvency certificate — ZPC r. 138, p. 49 [ओ].
 39. Tender above the sanctioned estimate accepted only within: up to ₹5 lakh 5 %; ₹5-20 lakh 5 % or ₹50,000; ₹20 lakh-1
-   crore 2 % or ₹6 lakh; above 1 crore (OCR) — beyond that a revised estimate — ZPC r. 139(1)-(2), pp. 49-50 [ओ].
-40. Earnest money large enough to cover the loss if security is not paid — ZPC r. 141, p. 50 [ओ].
+   crore 2 % or ₹1 lakh; above ₹1 crore 1 % or ₹2 lakh, whichever is more — beyond that a revised estimate — ZPC
+   r. 139(1)-(2), pp. 49-50 [प्र].
+40. Earnest money at least 1 % of the estimated cost, large enough to cover the loss if security is not paid — ZPC r. 141,
+   p. 50 [प्र].
 41. Lowest tender normally accepted; reasons recorded for rejecting lower tenders; cases of higher tenders placed before
    the council — ZPC r. 142(1)-(3), p. 50 [ओ].
 42. Earnest money of unsuccessful tenderers refunded; successful tenderer's EMD to the deposit register — ZPC r. 143,

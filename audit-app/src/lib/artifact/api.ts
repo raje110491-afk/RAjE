@@ -9,7 +9,7 @@
 //   nothing reserved, max_parallel 1; /api/engine/* → not served (the cloud worker writes the db directly);
 //   monthly budget gate (402) and the GitHub/AI-key "Settings" gate (412) → never refused.
 import { ApiError } from '../api';
-import { AUDIT_BODY_TYPES, AUDIT_FY_RE, AUDIT_STAGE_RUNNING, AUDIT_TOPICS, upvibhagFor, DESKS, OFFICE_OUTPUT_KEYS, OFFICE_WORK_TYPE, WORK_TYPES } from '../constants';
+import { auditBodyOf, AUDIT_FY_RE, AUDIT_STAGE_RUNNING, AUDIT_TOPICS, upvibhagFor, DESKS, OFFICE_OUTPUT_KEYS, OFFICE_WORK_TYPE, WORK_TYPES } from '../constants';
 import { cap, isDbFail, needDb, nowIso, type AssetErr, type DbErr, type McpErr } from './runtime';
 import { getRow, grFiles, grStoragePath, insertRow, listRows, patchRow, queryRows, setActor, viewer, type GrFile, type Row } from './db';
 import { UPLOAD_MAX_BYTES, UPLOAD_MAX_MB } from '../limits';
@@ -230,7 +230,7 @@ function cleanAudit(row: Row) {
   if (!a || typeof a !== 'object' || Array.isArray(a)) bad(BAD_AUDIT);
   const o = a as Row;
   const str = (k: string) => (typeof o[k] === 'string' ? String(o[k]).trim().slice(0, AUDIT_TEXT_MAX) : '');
-  const body = AUDIT_BODY_TYPES.find(b => b.id === o.body_type);
+  const body = auditBodyOf(typeof o.body_type === 'string' ? o.body_type : '');
   const fy = str('fy');
   if ((!body && str('body_type')) || (fy && !AUDIT_FY_RE.test(fy))) bad(BAD_AUDIT);
   if (str('hmm_date') && !HMM_DATE_RE.test(str('hmm_date'))) bad(BAD_HMM_DATE);

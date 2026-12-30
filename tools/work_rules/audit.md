@@ -1,6 +1,6 @@
 # Audit method (लेखापरीक्षण कक्ष) — binding rules for one audit run
 
-Scope: one local body (ग्रामपंचायत / पंचायत समिती / जिल्हा परिषद / नगरपंचायत / नगरपरिषद) for one financial year — tenders and
+Scope: one local body (ग्रामपंचायत / पंचायत समिती / जिल्हा परिषद / नगरपंचायत / नगरपरिषद / संकीर्ण संस्था) for one financial year — tenders and
 purchases, development works (CC road, CC drain, hall …), registers and forms of the accounts code, salary / pension /
 other bills, receipts and recovery, grants. Output: audit objections in Word (tools/build_audit_objections.py), optional
 तपासणी नोंद workbook. Worker procedure: docs/WORKER.md. CLAUDE.md applies in full; office.md §1 (sources and

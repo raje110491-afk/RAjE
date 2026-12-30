@@ -43,7 +43,8 @@ function fyOptions(): string[] {
 const auditOf = (c: Case): AuditInfo | null => (c.audit && typeof c.audit === 'object' ? c.audit : null);
 /** "<name> <type>, ता. <taluka>, जि. <district> — वित्तीय वर्ष <fy>" (cases.subject of an audit case). */
 export function auditTitle(a: Pick<AuditInfo, 'body_type' | 'body_name' | 'taluka' | 'district' | 'fy'>): string {
-  const type = auditBodyOf(a.body_type)?.label || '';
+  // a नगरपंचायत / other body keeps the name the auditor typed; 'संकीर्ण संस्था' is a group, not part of a name
+  const type = a.body_type === 'misc' && a.body_name || /परिषद|पंचायत/.test(a.body_name) ? '' : auditBodyOf(a.body_type)?.label || '';
   const place = [a.taluka ? `ता. ${a.taluka}` : '', a.district ? `जि. ${a.district}` : ''].filter(Boolean).join(', ');
   const body = [[a.body_name, type].filter(Boolean).join(' '), place].filter(Boolean).join(', ') || 'लेखापरीक्षण प्रकरण';
   return a.fy ? `${body} — वित्तीय वर्ष ${a.fy}` : body;
@@ -657,7 +658,7 @@ export default function OfficeWork({ mode }: { mode?: 'new' }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">लेखापरीक्षण कक्ष</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-300">ग्रामपंचायत, पंचायत समिती, जिल्हा परिषद, नगरपंचायत व नगरपरिषद यांचे वित्तीय वर्षनिहाय लेखापरीक्षण व आक्षेप.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">ग्रामपंचायत, पंचायत समिती, जिल्हा परिषद, नगर परिषद व संकीर्ण संस्था यांचे वित्तीय वर्षनिहाय लेखापरीक्षण व आक्षेप.</p>
         </div>
         {canWrite && <Link to="/new" className="btn-primary"><span aria-hidden="true">➕</span> नवीन प्रकरण</Link>}
       </div>

@@ -26,7 +26,8 @@ export const DESKS = [
   { id: 'ps', label: 'पंचायत समिती', fileNo: '' },
   { id: 'zp', label: 'जिल्हा परिषद', fileNo: '' },
   { id: 'np', label: 'नगरपंचायत', fileNo: '' },
-  { id: 'npr', label: 'नगरपरिषद', fileNo: '' },
+  { id: 'npr', label: 'नगर परिषद', fileNo: '' },
+  { id: 'misc', label: 'संकीर्ण संस्था', fileNo: '' },
 ] as const;
 export const DEFAULT_DESK = 'general';
 export const deskLabel = (id: string | null | undefined) =>
@@ -71,16 +72,18 @@ export const AUDIT_DEFAULT_OUTPUTS: OfficeOutputKey[] = ['docx'];
 /** Label of a result file: the check-note file, or the Word objections file. */
 export const auditFileLabel = (name: string) =>
   /तपासणी|tapasani|check/i.test(name) ? 'तपासणी नोंद' : /\.docx?$/i.test(name) ? 'लेखापरीक्षा आक्षेप (Word)' : '';
-export const AUDIT_VIBHAG = ['ग्रामविकास', 'नगरविकास'] as const;
-export type AuditBodyType = 'gp' | 'ps' | 'zp' | 'np' | 'npr';
+export const AUDIT_VIBHAG = ['ग्रामविकास', 'नगरविकास', 'इतर'] as const;
+export type AuditBodyType = 'gp' | 'ps' | 'zp' | 'npr' | 'misc';
+/** 'npr' = नगर परिषद and नगरपंचायत together (owner 30.12.2026); 'misc' = any other body. */
 export const AUDIT_BODY_TYPES: { id: AuditBodyType; label: string; vibhag: (typeof AUDIT_VIBHAG)[number] }[] = [
   { id: 'gp', label: 'ग्रामपंचायत', vibhag: 'ग्रामविकास' },
   { id: 'ps', label: 'पंचायत समिती', vibhag: 'ग्रामविकास' },
   { id: 'zp', label: 'जिल्हा परिषद', vibhag: 'ग्रामविकास' },
-  { id: 'np', label: 'नगरपंचायत', vibhag: 'नगरविकास' },
-  { id: 'npr', label: 'नगरपरिषद', vibhag: 'नगरविकास' },
+  { id: 'npr', label: 'नगर परिषद', vibhag: 'नगरविकास' },
+  { id: 'misc', label: 'संकीर्ण संस्था', vibhag: 'इतर' },
 ];
-export const auditBodyOf = (id: string | null | undefined) => AUDIT_BODY_TYPES.find(b => b.id === id);
+/** The older id 'np' (नगरपंचायत) reads as 'npr'. */
+export const auditBodyOf = (id: string | null | undefined) => AUDIT_BODY_TYPES.find(b => b.id === (id === 'np' ? 'npr' : id));
 export const AUDIT_TOPICS = [
   'निविदा व खरेदी', 'विकास कामे (बांधकाम)', 'नोंदवह्या व नमुने', 'वेतन देयके', 'निवृत्तिवेतन देयके', 'इतर देयके',
   'जमा व वसुली', 'अनुदाने (वित्त आयोग इ.)',

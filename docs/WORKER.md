@@ -88,7 +88,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
 
 1. **Claim + fetch** (step "फाइल्स वाचत आहे"). Read the case, the run and all `case_files` of the case
    (`where case_id == id`).
-   - Audit fields = the case's `audit` object (`body_type` gp / ps / zp / np / npr, `vibhag`, `body_name`, `taluka`,
+   - Audit fields = the case's `audit` object (`body_type` gp / ps / zp / npr / misc, `vibhag`, `body_name`, `taluka`,
      `district`, `fy`, `topics` = लेखापरीक्षा विषय, `upvibhag` for zp / ps) — the contract's names win. The run
      `instructions` repeat them in their first lines ("लेखापरीक्षण प्रकरण: …", "लेखापरीक्षा विषय: …", "उपविभाग: …");
      the rest is the auditor's task. No field is compulsory on the page. A field missing in both ("" / "____") -> taken from the uploaded documents when they
@@ -126,8 +126,11 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    जडसंग्रह नोंदवही, रोकड वही, नमुना-नोंदवही (code form), वेतन देयक, निवृत्तिवेतन / उपदान आदेश, अनुदान आदेश /
    उपयोगिता प्रमाणपत्र, ठराव, इतर. Group the documents per work / purchase / bill / register. Then the applicable code by
    `body_type`: gp -> Maharashtra Gram Panchayat Accounts Code 2011; ps / zp -> Maharashtra ZP & PS Accounts Code 1968
-   (+ ZP & PS Contingent Expenditure Rules 1968); np / npr -> Maharashtra Municipal Account Code (2010 draft in the
-   library) — audit.md §2.0.
+   (+ ZP & PS Contingent Expenditure Rules 1968); npr (नगरपरिषद or नगरपंचायत; old rows `np`) ->
+   Maharashtra Municipal Account Code (2010 draft in the library) — audit.md §2.0. The body is named in the objections as its
+   own documents name it (a नगरपंचायत is never written as नगर परिषद). misc (संकीर्ण संस्था) -> the Act, rules and accounts code
+   its own documents name, read in the library or an official copy before use; none found -> warning "पडताळणी अपूर्ण — संस्थेस लागू लेखासंहिता
+   उपलब्ध नाही"; the code of another body type is never applied to it.
 4. **Apply the checklists** (step "माहिती जुळवत आहे"). For each group, every item of audit.md §2 for its document type
    and body type, limited to the run's `topics` (empty = all); for a ZP / PS also to `audit.upvibhag` (empty = all
    उपविभाग: ZP 12, PS 13, AUDIT_CONTRACT.md) — the उपविभाग is named in the title and opening of its objections (no headings between them). Each item ->

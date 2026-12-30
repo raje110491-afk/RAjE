@@ -8,8 +8,8 @@ path is the office-type case of docs/WORKER.md §3, so `tools/desk_publish.py` e
 
 | Audit field | Stored in | Values |
 |---|---|---|
-| संस्था प्रकार | `desk` (and `audit.body_type`) | `gp` ग्रामपंचायत, `ps` पंचायत समिती, `zp` जिल्हा परिषद, `np` नगरपंचायत, `npr` नगरपरिषद |
-| विभाग | `category` (and `audit.vibhag`) | `ग्रामविकास` (gp, ps, zp) / `नगरविकास` (np, npr) |
+| संस्था प्रकार | `desk` (and `audit.body_type`) | `gp` ग्रामपंचायत, `ps` पंचायत समिती, `zp` जिल्हा परिषद, `npr` नगर परिषद (नगरपरिषद and नगरपंचायत together; old rows may hold `np`), `misc` संकीर्ण संस्था (any other body) |
+| विभाग | `category` (and `audit.vibhag`) | `ग्रामविकास` (gp, ps, zp) / `नगरविकास` (npr) / `इतर` (misc) |
 | संस्थेचे नाव | `office` (and `audit.body_name`) | text |
 | तालुका, जिल्हा | `audit.taluka`, `audit.district` | text, may be "" |
 | वित्तीय वर्ष | `audit.fy` | `YYYY-YY`, e.g. `2024-25` |

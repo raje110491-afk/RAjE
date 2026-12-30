@@ -1,7 +1,7 @@
 # लेखापरीक्षण कक्ष (Audit Desk) — repository instructions
 
 This repository runs the "लेखापरीक्षण कक्ष" page for a local-fund auditor (Maharashtra Local Fund Audit): the auditor
-uploads the documents of a local body (ग्रामपंचायत / पंचायत समिती / जिल्हा परिषद / नगरपंचायत / नगरपरिषद) on the page,
+uploads the documents of a local body (ग्रामपंचायत / पंचायत समिती / जिल्हा परिषद / नगरपंचायत / नगरपरिषद / संकीर्ण संस्था) on the page,
 and a Claude Code worker session reads them, checks them against the accounts codes, Acts and GRs in `library/`, and
 writes the audit objections (Word / Excel / PDF) back to the page.
 

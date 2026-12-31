@@ -52,6 +52,8 @@ office.md. The files named in brackets hold the detail.
 ## 7. Library and sources (docs/REF_INTAKE.md)
 - Reference material given is stored in the library, and the page space freed, by Claude, without asking; report after.
 - Published GRs, rules and manuals the work needs are fetched from official sites, stored, read and put to use.
+- कृषी विद्यापीठ audits (31.12.2026): only डॉ. पंजाबराव देशमुख कृषी विद्यापीठ, अकोला (PDKV) is audited. Only the Acts, rules, GRs, circulars and accounts
+  code that apply to it are collected and cited, nothing from elsewhere (tools/work_rules/krishi_vidyapeeth.md).
 
 ## 8. Working
 - Own tested work is merged to `main` without asking (fast-forward, never force); tell after.

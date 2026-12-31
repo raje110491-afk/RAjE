@@ -50,6 +50,7 @@ Short names used below:
 - Audit quantum, selected months, tour and staff matters in these orders never appear in any output.
 
 **Department pack:** ZP / PS लघुपाटबंधारे (लघु सिंचन, जलसंधारण) case -> read tools/work_rules/laghu_patbandhare.md before §2.
+कृषी विद्यापीठ (डॉ. पं.दे.कृ.वि., अकोला; its colleges and offices; `misc`) -> read tools/work_rules/krishi_vidyapeeth.md before §2.
 
 **Past objections: `03_lekhapariksha_ahwal/AKSHEP_SUCHI.tsv` + `03_lekhapariksha_ahwal/ocr_text/`, read them before drafting.**
 What earlier Local Fund audits found on the same kind of transaction: the 51st review report of the PRI accounts (2021-22, laid before the

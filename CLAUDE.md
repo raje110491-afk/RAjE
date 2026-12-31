@@ -9,6 +9,7 @@ writes the audit objections (Word / Excel / PDF) back to the page.
 - docs/WORKER.md — the worker procedure for runs queued on the page (lock, queue, data access, audit run, archive, end).
 - tools/work_rules/audit.md — the audit method: objection format, checklists by body type, sources, language.
 - tools/work_rules/laghu_patbandhare.md — audit pack for the ZP minor irrigation department (read with audit.md).
+- tools/work_rules/krishi_vidyapeeth.md — audit pack for डॉ. पंजाबराव देशमुख कृषी विद्यापीठ, अकोला (read with audit.md).
 - tools/work_rules/office.md — rules for every output file (sources and figures, Excel, Word, fonts, no AI trace).
 - audit-app/AUDIT_CONTRACT.md + audit-app/src/lib/artifact/README.md — the page's data contract (it wins on field names).
 - tools/work_rules/owner_rules.md — register of all the owner's standing instructions and corrections. Every new general

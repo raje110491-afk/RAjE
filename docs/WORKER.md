@@ -140,7 +140,7 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    `body_type`: gp -> Maharashtra Gram Panchayat Accounts Code 2011; ps / zp -> Maharashtra ZP & PS Accounts Code 1968
    (+ ZP & PS Contingent Expenditure Rules 1968); npr (नगरपरिषद or नगरपंचायत; old rows `np`) ->
    Maharashtra Municipal Account Code (2010 draft in the library) — audit.md §2.0. The body is named in the objections as its
-   own documents name it (a नगरपंचायत is never written as नगर परिषद). misc (संकीर्ण संस्था) -> the Act, rules and accounts code
+   own documents name it (a नगरपंचायत is never written as नगर परिषद). misc (संकीर्ण संस्था) -> an office of डॉ. पंजाबराव देशमुख कृषी विद्यापीठ: tools/work_rules/krishi_vidyapeeth.md; any other: the Act, rules and accounts code
    its own documents name, read in the library or an official copy before use; none found -> warning "पडताळणी अपूर्ण — संस्थेस लागू लेखासंहिता
    उपलब्ध नाही"; the code of another body type is never applied to it.
 4. **Apply the checklists** (step "माहिती जुळवत आहे"). For each group, every item of audit.md §2 for its document type

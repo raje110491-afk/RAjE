@@ -80,7 +80,9 @@ Capabilities (first publish only; a republish omits the field so the page keeps 
 ```
 {"assets":{},"db":{"rules":[{"path":"","read":"view","write":"admin"},{"path":"meta","write":"owner"},{"path":"meta/worker","write":"admin"}]},"downloads":true,"user":{"scopes":["profile"]},"mcp":{"servers":[{"server":"Claude Code Remote","tools":["fire_trigger"]}]},"speech":{},"dictation":{}}
 ```
-`speech` and `dictation` = the microphone of the case search (src/lib/voice.ts; added 30.12.2026).
+`speech` and `dictation` = the microphones of the page (src/lib/voice.ts; added 30.12.2026). The Claude mobile app gives a page neither:
+there (and on a phone whose browser refuses or stays silent) the button opens the keyboard on the field and the keyboard's own
+microphone types into it (01.01.2027).
 
 ## Republish after a code change (same URL, data kept)
 Paste in a Claude Code session on this repository:
@@ -92,6 +94,6 @@ files as docs/SETUP.md "Files published with the page", and NO capabilities fiel
 create a new artifact. Report in Marathi.
 ```
 - The page's db (cases, files, runs) and `meta/config` are not touched by a republish.
-- Optional checks before republishing: `python3 audit-app/test/audit_e2e.py /tmp/shots` (Playwright, mock page).
+- Optional checks before republishing: `python3 audit-app/test/audit_e2e.py /tmp/shots [desktop|phone|voice]` (Playwright, mock page; no part = all).
 - A new scheduled task (e.g. after deleting the old one): create it as step (d), then write its id into `meta/config`
   as step (e).

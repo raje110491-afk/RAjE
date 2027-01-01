@@ -182,9 +182,72 @@ def run(p, label, width, height):
     b.close()
 
 
+ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8%s) AppleWebKit/537.36 (KHTML, like Gecko) %sChrome/130.0.0.0 Mobile Safari/537.36'
+NO_DICTATION = "{ const u = window.claude.use; window.claude.use = async n => (n === 'dictation' ? null : u(n)); }"
+
+
+SEED = """async () => {
+  const now = new Date().toISOString(), s = window.__mock.store;
+  s.set('cases/1', { id: 1, case_no: 1, work_type: 'office', desk: 'gp', category: 'ग्रामविकास', office: 'शिरजगाव', title: 'शिरजगाव', stage: 'तपासणी चालू', created_at: now, updated_at: now, created_by: 'u-owner',
+    audit: { body_type: 'gp', vibhag: 'ग्रामविकास', body_name: 'शिरजगाव', taluka: '', district: '', fy: '2024-25', topics: [], upvibhag: [], hmm_no: '', hmm_date: '' } });
+  s.set('runs/1', { id: 1, case_id: 1, kind: 'full', state: 'queued', outputs: ['docx'], instructions: '', created_at: now });
+  await window.__mock.finishRun(1, 1);
+}"""
+
+
+def voice_phone(p, label, ua, extra, listens):
+    """Phones without dictation: the button must end in the keyboard of the field, or listen; never a dead 'listening'."""
+    b = p.chromium.launch()
+    page = b.new_context(viewport={'width': 390, 'height': 844}, user_agent=ua, has_touch=True, is_mobile=True).new_page()
+    page.add_init_script(MOCK)
+    page.add_init_script(NO_DICTATION + extra)
+    page.goto(BASE)
+    box, mic = page.locator('#case-search'), page.get_by_role('button', name='बोलून टाईप करा')
+    mic.tap()
+    if listens:
+        page.wait_for_function("document.getElementById('case-search').value === 'शिरजगाव 2024.'")
+        check(f'{label}: listens and types', page.get_by_role('button', name='बोलणे थांबवा').count() == 1)
+    else:
+        page.get_by_text('कीबोर्डवरील 🎤 माईक दाबून').wait_for(timeout=9000)
+        mic.tap()
+        check(f'{label}: keyboard opens on the field', page.evaluate('document.activeElement.id') == 'case-search')
+        page.keyboard.insert_text('शिरजगाव')
+        check(f'{label}: keyboard speech is typed', box.input_value() == 'शिरजगाव')
+        check(f'{label}: no horizontal scroll', no_hscroll(page))
+        page.screenshot(path=os.path.join(OUT, f'{label}.png'))
+        # the chat of the AI सहाय्यक, on a finished case
+        page.evaluate(SEED)
+        page.wait_for_timeout(1000)
+        page.get_by_role('button', name='AI सहाय्यक').first.tap()
+        page.wait_for_timeout(600)
+        page.set_default_timeout(8000)
+        if page.locator('[id^=office-msg-]').count() == 0:
+            page.get_by_role('dialog').get_by_text('लेखापरीक्षण प्रकरण', exact=True).first.tap()
+        msg = page.locator('[id^=office-msg-]')
+        msg.wait_for()
+        page.get_by_role('button', name='बोलून टाईप करा — बदलाचा संदेश').tap()
+        if label != 'app-android' and label != 'app-ios':
+            page.get_by_role('dialog').get_by_text('कीबोर्डवरील 🎤 माईक दाबून').wait_for(timeout=9000)
+            page.get_by_role('button', name='बोलून टाईप करा — बदलाचा संदेश').tap()
+        check(f'{label}: AI chat, keyboard opens on the message', page.evaluate('document.activeElement.id').startswith('office-msg-'))
+        page.keyboard.insert_text('आक्षेप 3 वगळावा')
+        check(f'{label}: AI chat, keyboard speech is typed', msg.input_value() == 'आक्षेप 3 वगळावा')
+        page.screenshot(path=os.path.join(OUT, f'{label}-chat.png'))
+    b.close()
+
+
+PART = sys.argv[2] if len(sys.argv) > 2 else ''  # '' = all; desktop / phone / voice = one part, to run side by side
 with sync_playwright() as p:
-    run(p, 'desktop', 1300, 900)
-    run(p, 'phone', 390, 844)
+    if PART in ('', 'voice'):
+        voice_phone(p, 'app-android', ANDROID % ('; wv', 'Version/4.0 '), '', False)
+        voice_phone(p, 'app-ios', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', 'delete window.SpeechRecognition; delete window.webkitSpeechRecognition;', False)
+        voice_phone(p, 'phone-refused', ANDROID % ('', ''), "window.__speech.fail = 'not-allowed';", False)
+        voice_phone(p, 'phone-silent', ANDROID % ('', ''), 'window.SpeechRecognition.prototype.start = function () {};', False)
+        voice_phone(p, 'phone-chrome', ANDROID % ('', ''), '', True)
+    if PART in ('', 'desktop'):
+        run(p, 'desktop', 1300, 900)
+    if PART in ('', 'phone'):
+        run(p, 'phone', 390, 844)
 srv.shutdown()
 bad = [r for r in results if not r[1]]
 print(f'{len(results) - len(bad)}/{len(results)} passed')

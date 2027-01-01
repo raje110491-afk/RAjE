@@ -47,6 +47,8 @@ office.md. The files named in brackets hold the detail.
 - Nothing compulsory. Failed cases can be deleted. Whole ZIP files and up to 500 MB go up at once. Up to 10 runs side by side.
 - One tab "नगर परिषद" (नगर परिषद and नगरपंचायत); "संकीर्ण संस्था" separate. No लेखापरीक्षण वर्ष tabs, no तालुका / जिल्हा fields.
 - A microphone stops only when its button is pressed.
+- Voice typing must work on the mobile too (01.01.2027): where the app gives the page no microphone, the keyboard's own microphone is offered;
+  never a microphone that shows "ऐकत आहे" and hears nothing.
 - Parts of a page plan the owner has not approved are not built.
 
 ## 7. Library and sources (docs/REF_INTAKE.md)

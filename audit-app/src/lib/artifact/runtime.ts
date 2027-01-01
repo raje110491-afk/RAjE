@@ -44,7 +44,7 @@ export interface User {
   isOwner?(): Promise<boolean>;
   can?(capability: string): Promise<boolean | null>;
 }
-interface CapMap { db: Db; assets: Assets; downloads: Downloads; mcp: Mcp; user: User; dictation: Dictation }
+interface CapMap { db: Db; assets: Assets; downloads: Downloads; mcp: Mcp; user: User; dictation: Dictation; permissions: { state?(name: string): string | Promise<string> } }
 
 const caps = new Map<string, Promise<unknown>>();
 /** window.claude.use(name) once per name; null when the view cannot run it (or no window.claude at all). */

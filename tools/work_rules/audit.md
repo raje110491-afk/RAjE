@@ -113,6 +113,8 @@ How the format writes (28 objections read):
    give = "नमूद नाही" when the document lacks it, "अस्पष्ट" when unreadable.
 3. **Points** (`abhipray`), numbered by the builder: provision with its full reference (code + rule, or department, GR
    no., date, para) -> what was required -> what the record shows -> the effect. One matter per point; prose, no headings.
+   Exception: सेवा पुस्तक objections (rules in a few places only, no effect, one numbered sentence per missing entry) and the layouts
+   of works and voucher objections: owner_rules.md §9, binding.
 4. **Orders and letters** (owner 29.12.2026): wherever an administrative / technical sanction, work order, tender notice,
    agreement, letter or certificate is cited (particulars table and points alike) write: designation of the officer who
    SIGNED it, office name, जावक क्रमांक, date, then amount / period. Pattern: "<पदनाम>, <कार्यालय>, जा.क्र. <क्रमांक>, दि.
@@ -451,7 +453,7 @@ Assessment List, 208 Scale Register, 215 Muster Roll …). What each is checked 
 109. Nominal check with service books, increment certificates, promotion / pay fixation orders, leave and suspension
    orders, Government orders on scales and allowances; 20 % of increments and pay fixations of the period — AGM para
    7.23 Nominal check (b)-(d), pp. 77-78 [म].
-110. Service books: prescribed form, up to date, first page attested every five years, every event attested, verification
+110. Service books (written as owner_rules.md §9 says): prescribed form, up to date, first page attested every five years, every event attested, verification
    of service certificates, date of birth unchanged without sanction, pay entries = pay bills, increments after excluding
    non-counting periods, leave recorded, no pay after superannuation, those retiring in five years selected — AGM para
    7.23 Check of service books (b)(i)-(xiv), pp. 79-80 [म].

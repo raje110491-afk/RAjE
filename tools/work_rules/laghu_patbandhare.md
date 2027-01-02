@@ -1,6 +1,6 @@
 # ZP लघुपाटबंधारे (minor irrigation) department — audit pack
 
-Read with audit.md when the case is a zp (or ps) and `upvibhag` / the records are लघुपाटबंधारे / लघु सिंचन / जलसंधारण. It adds to
+Layout of the objections as the owner corrected it: owner_rules.md §9, binding. Read with audit.md when the case is a zp (or ps) and `upvibhag` / the records are लघुपाटबंधारे / लघु सिंचन / जलसंधारण. It adds to
 audit.md; format, language and citation rules stay there (§1: the auditor's one format, Mangal 11, English digits).
 Tag [प्र] = read on the page image on 30.12.2026. ZPC = accounts code 1968, "p." = PDF page. Quote from the page, not from here.
 

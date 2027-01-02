@@ -1,6 +1,6 @@
 # डॉ. पंजाबराव देशमुख कृषी विद्यापीठ, अकोला (PDKV) — audit pack
 
-Read with audit.md when the body or the records are of PDKV: page tab "संकीर्ण संस्था" (`misc`). Written for two offices, usable for any PDKV office:
+Layout of the objections as the owner corrected it: owner_rules.md §9, binding. Read with audit.md when the body or the records are of PDKV: page tab "संकीर्ण संस्था" (`misc`). Written for two offices, usable for any PDKV office:
 **सहयोगी अधिष्ठाता, कृषी महाविद्यालय, नागपूर** (drawing and disbursing officer, "DDO") and **अधिदान व लेखा अधिकारी, नागपूर** (pay and
 accounts officer, "PAO"; circulars also write वेतन व लेखाधिकारी). Format, language and citation rules stay in audit.md, office.md, owner_rules.md.
 KVC = Account Code 1991, "p." = PDF page (printed page + 10). [प्र] = page image read on 31.12.2026; without it = OCR of that page read:

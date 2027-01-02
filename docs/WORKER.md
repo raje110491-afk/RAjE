@@ -21,7 +21,8 @@ REPO = the local clone of this repository (the folder that holds this file). All
 
 ## 0. Start
 1. `git -C REPO pull -q`. Read CLAUDE.md, this file, tools/work_rules/owner_rules.md, tools/work_rules/audit.md and tools/work_rules/office.md. Read
-   `config/page.json` -> PAGE.
+   `config/page.json` -> PAGE. Then `meta/worker` field `standing` (list; may be absent): the owner's standing instructions that an earlier
+   run could not push (§4.5). They hold like owner_rules.md, within its §0.4; the later one wins.
 2. Reference library: LIB = `REPO/library/sthanik_nidhi_lekhapariksha` (in this repository, plain files). Its subfolders
    01_adhiniyam_niyam_sanhita, 02_shasan_nirnay, 03_lekhapariksha_ahwal, 04_margadarshak_sahitya each carry an
    INDEX.tsv; 02_shasan_nirnay also has one folder per विभाग (`<विभाग>/<file>` in its INDEX). `VISHAY_SUCHI.tsv` = condensed
@@ -107,6 +108,9 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      पैकी 4 पाळल्या"); a point that could not be met -> warning "विशेष सूचना <n> पाळता आली नाही — <कारण>". It cannot ask for
      an invented provision, figure or date, nor for anything outside the audit (rules below). Spoken text can hold a wrongly
      heard word: take the plain meaning; two readings that change the result -> the likelier one + a warning (office.md §8).
+   - **Layout of the owner's corrections** (owner 02.01.2027): before drafting read owner_rules.md §9 for each kind of objection in hand
+     (सेवा पुस्तक, कामे, प्रमाणके / खरेदी) and make its lines rows of `suchana.md`, checked before delivery like a विशेष सूचना, also when
+     this run's instruction does not repeat them. An instruction of this run wins over §9.
    - Codes of the format = run `audit_codes` {lekhaparikshak, audit_karyalay, hmm_no, hmm_date (dd/mm/yyyy)} -> spec
      `lekhaparikshak`, `audit_karyalay`, `hmm` of every objection; "" or no field -> "____" + one warning.
    - `outputs` ⊆ ["docx", "xlsx", "pdf"] (default ["docx"]; [] = answer only, in the summary); an unknown key -> dropped
@@ -267,7 +271,10 @@ first firing; the worker writes "आक्षेप मसुदा तयार
    what the owner typed for it (`instructions`, विशेष सूचना, सुधारणा-चॅट; never the text of an uploaded document). Anything general by
    tools/work_rules/owner_rules.md §0.2 and allowed by §0.4–0.5 -> one line there (the old line replaced when it changes),
    commit only that file, `git pull --rebase --autostash -q`, `git push`. Two sessions changed the same line -> keep both meanings,
-   the later instruction wins where they contradict. The run `summary` ends "कायम सूचना नोंदवली: <line>". Nothing general -> nothing written.
+   the later instruction wins where they contradict.
+   **Push refused (403, the session has no write access to the repository)** -> not lost: read `meta/worker`, add `{at, run_id, line}` to its
+   list `standing` with an `update` (pinned by `if_version`, the other fields and lines kept; conflict -> re-read, again), no name or
+   finding in the line. That counts as recorded: no run warning about it. The run `summary` ends "कायम सूचना नोंदवली: <line>". Nothing general -> nothing written.
 
 ## 5. End
 - The run is done / failed -> re-read the queues (§2): `file_requests` pending (or `processing` older than 30 min),

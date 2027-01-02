@@ -186,10 +186,25 @@ first firing; the worker writes "आक्षेप मसुदा तयार
      fixed, never delivered (2 attempts; still HARD -> that file left out + warning; nothing at all -> failed); other
      FAIL / WARN after 2 rounds -> warning "पडताळणी अपूर्ण — <file>: <check>: <detail>".
    - Render the first pages and the longest objection of the Word file to PNG (`soffice` -> pdf -> pymupdf) and look at them.
-   - **Fresh-read check**: re-read, against the page images, every fact, date, amount, name, quantity and document
-     reference of every objection, and every provision quote against its LIB page; recompute every amount; check that
-     each checklist item marked त्रुटी has an objection and each objection has its documents. The session may use one background agent given only the spec text, the page images
-     and the cited LIB pages. Minimal corrections only, then build + check again.
+   - **Two independent reviews** (owner 02.01.2027; binding for every report and every set of objections, no delivery before both).
+     When the file is complete, run review 1, correct, build + check again, then run review 2 on the corrected file, correct, build +
+     check again. Each review = a separate new agent (Agent tool, general-purpose, foreground, never a fork) that did not draft
+     anything. It is given only: the finished Word file and spec, the page images and uploaded documents, the instruction
+     points (`suchana.md`), owner_rules.md, audit.md, the department pack, LIB. Not given: the drafter's reasoning; the second is not told of the first or its findings. It changes
+     no file; it opens every source itself and returns a list: objection, point, what is wrong, proof (document page / LIB page), correction.
+     What each tests, for every point of every objection:
+     a. Fact: date, amount, name, quantity, number as on the document page; every total recomputed; the record really shows the fault.
+     b. Provision: the rule of the accounts code / GR named is opened on its page; number, date and quoted words the same; in force on the
+        date of the transaction; applies to this body type; says what the point claims. A point that needs an authority and has none -> reported
+        (not where owner_rules.md §9 wants none).
+     c. Wrong objection: would the body have a valid answer from its own papers, or is the "fault" allowed by the rule? -> out or corrected.
+     d. Missed: a त्रुटी of the checklist without an objection; an instruction not followed.
+     e. Format, language, layout: audit.md §1, §3; owner_rules.md §1-§4, §9.
+     Each finding is checked by this session against the source before it is acted on: right -> corrected; wrong -> dropped with the
+     reason in `work/review.json` {review, objection, point, finding, proof, action}. Open between the two reads -> the point stays only if
+     the source proves it, else it is left out + warning. Correction run: both reviews read the changed objections and everything that depends on them.
+     No agent can be started in this session -> two separate full fresh reads of a-e by this session + warning "पडताळणी अपूर्ण — स्वतंत्र तपासणी
+     वेगळ्या एजंटकडून होऊ शकली नाही". Never written as done when it was not. The `summary` says: "स्वतंत्र तपासणी: 2 वेळा; दुरुस्त्या: <n> व <m>".
 8. **status.json** `/tmp/r<run id>/out/status.json` = {"state": "done" | "failed", "summary": <Marathi, ≤ 2000 chars:
    files produced, number of objections, total आक्षेपाधीन / वसूलपात्र amounts (figures from the spec), number of open
    points>, "warnings": [..]}. "failed" only when nothing could be produced.

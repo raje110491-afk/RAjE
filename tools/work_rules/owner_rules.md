@@ -41,6 +41,13 @@ office.md. The files named in brackets hold the detail.
 - Said once = done in every later objection. The owner never has to repeat it: before drafting, go through §9 and, for the same
   kind of objection, the owner's earlier corrections (`runs.instructions` of this case and of other cases of the same kind).
 
+## 4A. Two independent reviews before delivery (owner 02.01.2027; for every future report and objection, every body)
+- After the whole report is made, two separate agents review it independently, one after the other, so that no mistake and no wrong
+  objection goes out: is the right GR cited, is the rule of the accounts code given and correct, are the facts and figures right.
+  Work goes on only after the corrections. Procedure: docs/WORKER.md §3.7; in a chat the same procedure holds.
+- A checklist of the method of work, separate by body type and shown to the owner with the report: under discussion with the owner,
+  not built before it is agreed.
+
 ## 5. Doubts
 - "मनमानी करू नको": where something is not clear, a question is raised, nothing is assumed. In a chat: ask. In a worker
   run nobody can answer: the point goes into the run warnings, the value stays "____".
